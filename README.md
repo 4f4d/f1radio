@@ -116,12 +116,12 @@ Data available from the **2023 season** onwards (OpenF1 limitation).
 
 All data comes from [OpenF1](https://openf1.org) under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Audio files are hosted by Formula One Management.
 
-**This package is for personal and non-commercial use.** See the [NOTICE](NOTICE) file for details.
+**This package is for personal and non-commercial use.** See the [NOTICE](https://github.com/4f4d/f1radio/blob/main/NOTICE) file for details.
 
 ## License
 
-Apache 2.0 — see [LICENSE](LICENSE).
+Apache 2.0 — see [LICENSE](https://github.com/4f4d/f1radio/blob/main/LICENSE).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and guidelines.
+See [CONTRIBUTING.md](https://github.com/4f4d/f1radio/blob/main/CONTRIBUTING.md) for development setup and guidelines.
