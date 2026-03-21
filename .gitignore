@@ -1,0 +1,39 @@
+# f1radio project
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+
+# Virtual environment
+.venv/
+venv/
+
+# Cache (downloaded MP3s and context data)
+f1radio/.cache/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test / coverage
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Internal planning
+ROADMAP.md
+f1radio_package_prompt.md
+
+# Build
+dist/
+*.egg-info/
