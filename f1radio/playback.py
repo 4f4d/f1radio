@@ -26,27 +26,19 @@ logger = logging.getLogger("f1radio")
 
 
 def play_audio(path: str, block: bool = True) -> None:
-    """Play an audio file (MP3).
+    """Play an MP3 file.
 
-    Requires the 'playback' extra: pip install f1radio[playback]
-
-    Args:
-        path: Path to the audio file.
-        block: If True, block until playback finishes. If False, play in background.
-
-    Raises:
-        PlaybackError: If playsound is not installed.
-        FileNotFoundError: If the audio file doesn't exist.
+    Requires the playback extra: pip install 'f1radio[playback]'
     """
     if not os.path.exists(path):
         raise FileNotFoundError(f"Audio file not found: {path}")
 
     try:
-        from playsound import playsound
+        from playsound3 import playsound
     except ImportError:
         raise PlaybackError(
             "Audio playback requires the 'playback' extra. "
-            "Install it with: pip install f1radio[playback]"
+            "Install it with: pip install 'f1radio[playback]'"
         )
 
     if block:
@@ -55,7 +47,6 @@ def play_audio(path: str, block: bool = True) -> None:
         except Exception as e:
             raise PlaybackError(f"Playback failed: {e}")
     else:
-        # Non-blocking: play in a background thread
         def _play():
             try:
                 playsound(path)
