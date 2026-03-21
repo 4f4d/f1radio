@@ -31,9 +31,4 @@ htmlcov/
 .coverage
 
 # Internal planning
-ROADMAP.md
-f1radio_package_prompt.md
-
-# Build
-dist/
-*.egg-info/
+plans/
