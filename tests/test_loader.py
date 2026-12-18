@@ -248,3 +248,29 @@ def test_catalog_cli(provider, tmp_path, capsys):
         with pytest.raises(SystemExit) as error:
             main(selection)
         assert error.value.code == 2
+
+
+@pytest.mark.parametrize("corrupt", ["{", "null", "[1]", '{"message":"busy"}'])
+def test_partial_cache_recovers_only_missing_component(provider, corrupt):
+    data, calls = provider
+    expected = load()
+    folder = cache.CacheManager(session_key=2).get_cache_path(2024, expected.race, "Race")
+    drivers = folder / "context" / "drivers.json"
+    index = folder / "context" / "team_radio.json"
+    original = index.read_bytes()
+    drivers.write_text(corrupt, encoding="utf-8")
+    calls.clear()
+    with pytest.raises(f1radio.CacheError, match="drivers"):
+        load(offline=True)
+    assert not calls
+
+    saved = data["drivers"]
+    data["drivers"] = f1radio.APIError(429)
+    with pytest.raises(f1radio.APIError):
+        load()
+    assert calls == ["drivers"] and index.read_bytes() == original
+
+    data["drivers"] = saved
+    assert load().clips == expected.clips
+    assert load(offline=True).clips == expected.clips
+    assert calls == ["drivers", "drivers"]
