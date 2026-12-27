@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-27
+
+- Find radio clips near pit stops, overtakes and race control events with `f1radio highlights` and `Session.highlights()`. Filter by driver, lap and event type, inspect signed offsets, or hide later events.
+- Group clips from different drivers by UTC time with `f1radio moments`, `Session.moments()` and `RadioTimeline.moments()`. Local timeline files work offline.
+- Print both views as terminal tables or JSON without fetching audio or including recording URLs and local paths.
+
 ## [1.2.1] - 2026-12-27
 
 - Restore positions, gaps, tyres, lap times and nearby events when reopening an exported JSON timeline.

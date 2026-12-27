@@ -234,3 +234,39 @@ def test_timeline_cli_prints_metadata_as_plain_text(tmp_path, capsys):
     main(["timeline", str(path), "--details"])
     out = capsys.readouterr().out
     assert "\x1b" not in out and "Flag Green" in out
+
+
+def test_moments_use_absolute_time_and_keep_all_drivers(tmp_path, capsys):
+    source = write(tmp_path / "markers.json", [
+        dict(RECORD, driver="XYZ", driver_number=2, date="2024-12-31T18:30:00-05:30"),
+        dict(RECORD, local_path="secret.mp3"),
+        dict(RECORD, date="2025-01-02T00:00:00Z"),
+    ])
+    timeline = RadioTimeline.from_file(source)
+    group, = timeline.moments()
+    assert set(group.drivers) == {"ABC", "XYZ"}
+    assert len(group.clips) == 2
+    main(["moments", "--file", str(source), "--driver", "abc", "--json"])
+    output = capsys.readouterr().out
+    assert "secret" not in output and "local_path" not in output and "recording_url" not in output
+    assert json.loads(output) == [group.to_dict()]
+    main(["moments", "--file", str(source), "--driver", "2"])
+    output = capsys.readouterr().out
+    assert "00:00:00.000" in output and "ABC" in output and "XYZ" in output
+    main(["moments", "--file", str(source), "--driver", "OTH"])
+    assert "No multi-driver moments" in capsys.readouterr().out
+
+
+def test_moments_are_anchored_and_ignore_repeated_drivers(tmp_path):
+    source = write(tmp_path / "radio.json", [
+        RECORD, dict(RECORD, driver_number=4),
+        dict(RECORD, date="2025-01-01T00:00:02Z", driver="DEF"),
+        dict(RECORD, date="2025-01-01T00:00:04Z", driver="GHI"),
+    ])
+    timeline = RadioTimeline.from_file(source)
+    assert timeline.moments() == []
+    assert timeline.moments(window=1.9999) == []
+    group, = timeline.moments(window=2)
+    assert group.drivers == ("ABC", "DEF") and len(group.clips) == 3
+    with pytest.raises(ValueError, match="window"):
+        timeline.moments(window=float("nan"))

@@ -20,7 +20,7 @@ from dataclasses import dataclass, field, asdict, replace
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    pass
+    from f1radio.highlights import Highlight, RadioMoment
 
 
 @dataclass
@@ -223,6 +223,8 @@ class Session:
     meeting_key: Optional[int]
     clips: ClipList = field(default_factory=ClipList)
     event_log: List[Dict[str, Any]] = field(default_factory=list)
+    _highlight_data: Optional[Dict[str, List[Dict]]] = field(default=None, repr=False, compare=False)
+    _spoiler_free: bool = field(default=False, repr=False, compare=False)
 
     @property
     def drivers(self) -> List[str]:
@@ -259,6 +261,38 @@ class Session:
                 "near_pit": sum(bool(c.context.pit_stops) for c in self.clips),
                 "near_overtake": sum(bool(c.context.overtakes) for c in self.clips),
                 "near_race_control": sum(bool(c.context.events) for c in self.clips)}
+
+    def highlights(self, events=None, window=30, *, spoiler_free=False) -> list[Highlight]:
+        """Match selected clips with timestamped events. Positive offsets follow a clip."""
+        from f1radio.highlights import highlights
+
+        if self.clips and self._highlight_data is None and not self.event_log:
+            raise ValueError("Highlights need event data. Load the session with enrich=True.")
+        rows = self._highlight_data or {}
+        matches = highlights(
+            self.clips, race_control=self.event_log, pit=rows.get("pit", []),
+            overtakes=rows.get("overtakes", []), drivers=rows.get("drivers", []),
+            events=events, window=window, spoiler_free=self._spoiler_free or spoiler_free,
+        )
+        if matches and spoiler_free and not self._spoiler_free:
+            # The original context can also contain upcoming events. Rebuild
+            # just those lists without changing the session or its clips.
+            from f1radio.context import ContextEnricher
+
+            past = ContextEnricher([], [], [], [], self.event_log, rows.get("overtakes", []),
+                                   rows.get("pit", []), rows.get("drivers", []), spoiler_free=True)
+            for i, match in enumerate(matches):
+                clip = match.clip
+                nearby = past.enrich(clip.date, clip.driver_number)
+                context = replace(clip.context, events=nearby.events, pit_stops=nearby.pit_stops,
+                                  overtakes=nearby.overtakes)
+                matches[i] = replace(match, clip=replace(clip, context=context))
+        return matches
+
+    def moments(self, window=0) -> list[RadioMoment]:
+        """Find clips from different drivers at the same UTC instant or within a window."""
+        from f1radio.highlights import moments
+        return moments(self.clips, window=window)
 
     def select(self, **filters) -> "Session":
         """Keep session metadata and export only the clips matching the filters."""

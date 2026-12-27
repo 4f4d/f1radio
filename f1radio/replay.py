@@ -138,6 +138,11 @@ class RadioTimeline:
                               lap, "", audio, context))
         return cls(clips, year=year, race=race, session_type=kind, session_key=key)
 
+    def moments(self, window=0):
+        """Group simultaneous markers from different drivers without fetching data."""
+        from f1radio.highlights import moments
+        return moments(self.clips, window=window)
+
     def _cursor(self, when: datetime) -> int:
         if not isinstance(when, datetime) or when.tzinfo is None or when.utcoffset() is None:
             raise ValueError("Specify a timezone-aware replay time")

@@ -29,6 +29,7 @@ from f1radio.catalog import coverage, load_by_key
 from f1radio.exceptions import (
     F1RadioError, SessionNotFoundError, APIError, CacheError, PlaybackError,
 )
+from f1radio.highlights import Highlight, RaceEvent, RadioMoment
 from f1radio.loader import load, _build_clips
 from f1radio.models import Clip, ClipContext, ClipList, Session
 from f1radio.replay import RadioTimeline
@@ -45,6 +46,9 @@ __all__ = [
     "stats",
     "Session",
     "RadioTimeline",
+    "Highlight",
+    "RaceEvent",
+    "RadioMoment",
     "Clip",
     "ClipList",
     "ClipContext",

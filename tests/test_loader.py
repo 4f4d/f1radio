@@ -274,3 +274,95 @@ def test_partial_cache_recovers_only_missing_component(provider, corrupt):
     assert load().clips == expected.clips
     assert load(offline=True).clips == expected.clips
     assert calls == ["drivers", "drivers"]
+
+
+@pytest.fixture
+def with_events(provider):
+    data, calls = provider
+    data["team_radio"] = data["team_radio"][:1]
+    data["laps"] = [dict(driver_number=1, lap_number=9, date_start="2024-01-01T14:59:00Z",
+                         lap_duration=90)]
+    data["position"] = [dict(driver_number=1, position=2, date="2024-01-01T14:59:00Z")]
+    data["pit"] = [dict(driver_number=1, date="2024-01-01T15:00:00Z")]
+    data["race_control"] = [dict(message="VSC DEPLOYED", date="2024-01-01T14:59:59Z"),
+                            dict(message="GREEN FLAG", date="2024-01-01T15:00:01Z")]
+    data["overtakes"] = [dict(overtaking_driver_number=1, overtaken_driver_number=2,
+                              date="2024-01-01T15:00:00Z")]
+    return data, calls
+
+
+def test_spoiler_free_highlights_include_only_past_context(with_events):
+    session = load()
+    hit, = session.select(driver="ABC", lap=9).highlights(spoiler_free=True)
+    assert isinstance(hit, f1radio.Highlight)
+    assert hit.clip.context.position == 2
+    assert [e.offset_seconds for e in hit.events] == [-0.1]
+    assert hit.clip.context.events == ["VSC DEPLOYED"]
+    assert hit.clip.context.pit_stops == hit.clip.context.overtakes == []
+    assert session.clips[0].context.pit_stops and session.clips[0].context.overtakes
+    assert load(offline=True, spoiler_free=True).highlights() == [hit]
+    with pytest.raises(ValueError, match="enrich=True"):
+        load(enrich=False).highlights()
+
+
+def test_highlights_cli_offline_and_filters(with_events, capsys):
+    import json
+    _, calls = with_events
+    main(["highlights", "2024", "Canada", "--driver", "abc", "--lap", "9",
+          "--event", "pit", "--event", "safety-car", "--json"])
+    output = capsys.readouterr().out
+    assert "recording_url" not in output and "local_path" not in output
+    hit, = json.loads(output)
+    assert (hit["lap"], hit["position"], hit["driver"]) == (9, 2, "ABC")
+    assert [(e["kind"], e["offset_seconds"]) for e in hit["events"]] == [
+        ("safety_car", -0.1), ("pit_stop", 0.9)]
+    calls.clear()
+    args = ["highlights", "--session-key", "2", "--driver", "1", "--offline", "--event", "pit_stop"]
+    main(args + ["--window", "0.9"])
+    output = capsys.readouterr().out
+    assert "P2" in output and "+0.900s" in output and "Pit stop" in output
+    main(args + ["--spoiler-free"])
+    assert "No matching highlights" in capsys.readouterr().out
+    main(args + ["--window", "0.89", "--json"])
+    assert json.loads(capsys.readouterr().out) == []
+    assert not calls
+
+
+def test_highlight_text_is_terminal_safe(with_events, capsys):
+    data, _ = with_events
+    data["position"][0]["position"] = "2\nextra"
+    data["race_control"][0]["message"] = "VSC DEPLOYED\x1b[2J"
+    main(["highlights", "2024", "Canada"])
+    output = capsys.readouterr().out
+    assert "P2 extra" in output and "\x1b" not in output
+
+
+def test_moments_only_needs_index_and_drivers(provider, capsys):
+    import json
+    data, calls = provider
+    data["team_radio"][1]["driver_number"] = 2
+    main(["moments", "--session-key", "2", "--driver", "ABC", "--window", "0.1", "--json"])
+    group, = json.loads(capsys.readouterr().out)
+    assert group["drivers"] == ["ABC", "2"]
+    assert calls == ["sessions", "meetings", "team_radio", "drivers"]
+    calls.clear()
+    session = f1radio.load_by_key(2, enrich=False, offline=True)
+    assert session.moments() == []
+    assert isinstance(session.moments(0.1)[0], f1radio.RadioMoment)
+    assert not calls
+
+
+@pytest.mark.parametrize("args", [
+    ["highlights", "--session-key", "2", "--event", "unknown"],
+    ["highlights", "--session-key", "2", "--window", "nan"],
+    ["highlights", "--session-key", "2", "--lap", "-1"],
+    ["moments", "--session-key", "2", "--file", "local.json"],
+    ["moments", "2024", "Canada", "--file", "local.json"],
+    ["moments", "--session-key", "0"],
+    ["moments", "2024", "Canada", "--window", "3601"],
+])
+def test_invalid_analysis_options_fail_before_fetch(provider, args):
+    _, calls = provider
+    with pytest.raises(SystemExit) as stop:
+        main(args)
+    assert stop.value.code == 2 and not calls

@@ -154,7 +154,11 @@ def _read_session(client, meta, *, verbose, force_refresh=False, audio=True,
         if index_only or not valid_audio(clip.local_path):
             clip.local_path = None
     events = sorted(context.get("race_control", []), key=lambda row: row.get("date") or "")
-    result = Session(*selector, key, meta["meeting_key"], clips, events)
+    # Keep the original timestamps for adjustable windows. There is no need
+    # to retain large lap, position and interval tables after enrichment.
+    sources = {k: context[k] for k in ("pit", "overtakes", "drivers") if k in context}
+    result = Session(*selector, key, meta["meeting_key"], clips, events,
+                     _highlight_data=sources if enrich else None, _spoiler_free=spoiler_free)
     if verbose:
         print(result)
     return result

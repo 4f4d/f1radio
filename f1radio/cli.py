@@ -20,6 +20,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from textwrap import fill
 
 from f1radio._version import __version__
 
@@ -73,11 +74,31 @@ def _cmd_coverage(args):
         print("No matching sessions in cache." if args.offline else "No matching sessions.")
 
 
+def _driver(value):
+    return int(value) if value and value.isdecimal() else value
+
+
+def _window(value):
+    from f1radio.highlights import _check_window
+
+    try:
+        seconds = float(value)
+        _check_window(seconds)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("choose a number between 0 and 3600 seconds") from error
+    return seconds
+
+
+def _event_name(value):
+    name = value.lower().replace("-", "_")
+    return "pit_stop" if name == "pit" else name
+
+
 def _cmd_export(args):
     suffix = Path(args.output).suffix.lower()
     if suffix not in (".json", ".csv"):
         raise ValueError("Choose a .json or .csv output file")
-    driver = int(args.driver) if args.driver and args.driver.isdigit() else args.driver
+    driver = _driver(args.driver)
     session = _session(args, enrich=not args.basic).select(
         driver=driver, lap=args.lap, after=args.after, before=args.before, event=args.event,
     )
@@ -107,6 +128,56 @@ def _cmd_info(args: argparse.Namespace) -> None:
 def _text(value):
     """Keep untrusted labels on a single printable terminal line."""
     return "".join(c if c.isprintable() else " " for c in str(value))
+
+
+def _cmd_analysis(args):
+    from f1radio.replay import RadioTimeline
+    from f1radio.utils import _parse_iso_datetime
+
+    grouped = args.command == "moments"
+    if grouped and args.file is not None:
+        source = RadioTimeline.from_file(args.file)
+    else:
+        source = _session(args, enrich=not grouped)
+    driver = _driver(args.driver)
+    if grouped:
+        results = source.moments(window=args.window)
+        if driver is not None:
+            # Filter whole groups so the other participants remain visible.
+            results = [m for m in results if any(
+                c.driver_number == driver if isinstance(driver, int)
+                else c.driver.casefold() == driver.strip().casefold() for c in m.clips
+            )]
+    else:
+        selection = source.select(driver=driver, lap=args.lap)
+        results = selection.highlights(events=args.event, window=args.window)
+    if args.json:
+        print(json.dumps([item.to_dict() for item in results], allow_nan=False))
+        return
+    print(f"{source.year} {_text(source.race)} ({_text(source.session_type)})")
+    if not results:
+        print("No multi-driver moments found." if grouped else "No matching highlights.")
+        return
+    if grouped:
+        print(f"UTC           CLIPS  DRIVERS   (window {args.window:g}s)")
+        for item in results:
+            clock = _parse_iso_datetime(item.date).strftime("%H:%M:%S.%f")[:-3]
+            print(f"{clock}  {len(item.clips):>5}  {_text(', '.join(item.drivers))}")
+        return
+
+    print("UTC       LAP  DRIVER  POS  TYRE          EVENT OFFSET FROM CLIP")
+    for item in results:
+        clip = item.clip
+        clock = _parse_iso_datetime(clip.date).strftime("%H:%M:%S")
+        position = f"P{_text(clip.context.position)}" if clip.context.position is not None else "-"
+        lap = str(clip.lap) if clip.lap is not None else "-"
+        tyre = _text(clip.context.compound or "-")
+        prefix = f"{clock}  {lap:>3}  {_text(clip.driver):<6}  {position:>3}  {tyre:<12}  "
+        for event in item.events:
+            offset = f"{event.offset_seconds:+.3f}s"
+            print(fill(f"{offset}  {_text(event.description)}", width=96,
+                       initial_indent=prefix, subsequent_indent=" " * len(prefix)))
+            prefix = " " * len(prefix)
 
 
 def _cmd_timeline(args):
@@ -201,7 +272,16 @@ def main(argv: list[str] | None = None) -> None:
         help="Show session info",
     )
     export_parser = subparsers.add_parser("export", help="Save filtered metadata without local paths")
-    for command in (info_parser, export_parser):
+    from f1radio.highlights import EVENT_TYPES
+    highlights = subparsers.add_parser(
+        "highlights", help="Match clips with nearby race events",
+        description="Match clips to driver and track events. Positive offsets follow the clip.",
+    )
+    moments = subparsers.add_parser(
+        "moments", help="Group clips from different drivers by UTC time",
+        description="Group from the first clip in each window. Only groups with multiple drivers qualify.",
+    )
+    for command in (info_parser, export_parser, highlights, moments):
         command.add_argument("year", type=int, nargs="?")
         command.add_argument("race", nargs="?")
         command.add_argument("session", nargs="?", default="R")
@@ -209,12 +289,23 @@ def main(argv: list[str] | None = None) -> None:
         command.add_argument("--offline", action="store_true", help="Only use cached data")
 
     export_parser.add_argument("-o", "--output", required=True, help="Output .json or .csv file")
-    export_parser.add_argument("--driver", help="Driver code or number")
-    export_parser.add_argument("--lap", type=int)
+    for command in (export_parser, highlights, moments):
+        command.add_argument("--driver", help="Driver code or racing number")
+    for command in (export_parser, highlights):
+        command.add_argument("--lap", type=int)
+        command.add_argument("--spoiler-free", action="store_true", help="Exclude events after each clip")
+    for command in (highlights, moments):
+        command.add_argument("--json", action="store_true", help="Emit a JSON array instead of a table")
+    highlights.add_argument("--event", action="append", type=_event_name, choices=EVENT_TYPES,
+                            help="Repeat for multiple kinds. Generic race_control notices are opt-in.")
+    highlights.add_argument("--window", type=_window, default=30, metavar="SECONDS",
+                            help="Inclusive distance from each clip, 0 to 3600 (default 30)")
+    moments.add_argument("--window", type=_window, default=0, metavar="SECONDS",
+                         help="Maximum group span, 0 to 3600 (default exact timestamps)")
+    moments.add_argument("--file", help="Use a local timeline JSON file instead of a session")
     export_parser.add_argument("--event", help="Race control text, pit or overtake")
     export_parser.add_argument("--after", help="Inclusive session time HH:MM:SS")
     export_parser.add_argument("--before", help="Inclusive session time HH:MM:SS")
-    export_parser.add_argument("--spoiler-free", action="store_true")
     export_parser.add_argument("--basic", action="store_true", help="Skip race context")
 
     coverage = subparsers.add_parser("coverage", help="List historical radio counts by session")
@@ -243,9 +334,16 @@ def main(argv: list[str] | None = None) -> None:
 
     args = parser.parse_args(argv)
 
-    if args.command in ("info", "export"):
-        if args.session_key is None and (args.year is None or not args.race):
+    if args.command in ("info", "export", "highlights", "moments"):
+        if getattr(args, "file", None) is not None:
+            if args.year is not None or args.session_key is not None:
+                parser.error("use --file on its own")
+        elif args.session_key is None and (args.year is None or not args.race):
             parser.error("provide YEAR RACE [SESSION] or --session-key KEY")
+        if args.session_key is not None and args.session_key <= 0:
+            parser.error("session key must be positive")
+        if getattr(args, "lap", None) is not None and args.lap < 0:
+            parser.error("lap must be non-negative")
         if args.session_key is not None and args.year is not None:
             parser.error("use --session-key on its own")
         if args.command == "export" and args.basic and (args.lap is not None or args.event is not None):
@@ -259,11 +357,13 @@ def main(argv: list[str] | None = None) -> None:
         _cmd_download(args)
     elif args.command == "info":
         _cmd_info(args)
-    elif args.command in ("coverage", "export"):
+    elif args.command in ("coverage", "export", "highlights", "moments"):
+        commands = {"coverage": _cmd_coverage, "export": _cmd_export,
+                    "highlights": _cmd_analysis, "moments": _cmd_analysis}
         try:
-            (_cmd_coverage if args.command == "coverage" else _cmd_export)(args)
+            commands[args.command](args)
         except Exception as error:
-            parser.exit(1, f"Error: {error}\n")
+            parser.exit(1, f"Error: {_text(error)}\n")
     elif args.command == "timeline":
         from f1radio.exceptions import PlaybackError
         try:

@@ -58,6 +58,41 @@ f1radio cache list
 
 `info`, `coverage` and `export` skip audio downloads. Add `--offline` to use cached data. The CLI exports portable files. Use `--basic` for just radio and drivers. `download --force` refreshes existing data and validates replacement audio before saving. `f1radio cache clear` removes all owned sessions. In Python, pass the full year, race and session type to `clear_cache` to select one.
 
+## Race highlights and multi-driver moments
+
+```bash
+f1radio highlights 2026 Canada --driver NOR --event pit_stop
+f1radio highlights 2026 Canada --offline --event flag --event safety_car --spoiler-free
+f1radio moments --session-key 11291 --offline
+f1radio moments --file radio.json --window 15 --json
+```
+
+Both commands print text by default. Use `--json` for a JSON array without recording URLs or local paths. Neither command downloads or plays audio.
+
+**Highlights** match each clip to events within 30 seconds on either side. In the Canadian GP example, a pit stop at `+3.609s` happened 3.609 seconds after the clip timestamp. Negative offsets indicate earlier events. Use `--spoiler-free` to exclude later events. These matches show timing alone. They cannot tell you what a driver said or why.
+
+- Use `--driver` with a code or racing number and `--lap` to narrow the clips.
+- Repeat `--event` to include multiple kinds. By default the command includes `pit_stop`, `overtake`, `flag`, `incident` and `safety_car` (including VSC). Request `race_control` for other notices.
+- Pit stops match the driver who stopped. Overtakes match either participant. Race control matches use the category, flag, message and car numbers when present. Track-wide notices can match several drivers. Missing provider records can leave gaps.
+
+**Moments** group clips from at least two drivers at the same UTC instant. A positive `--window` groups from the first unassigned clip through the end of that window. For clips at 0, 2 and 4 seconds, a two-second window groups the first two and leaves the last one separate. A driver filter keeps the entire group so you can see the other participants. This compares publication timestamps, which may differ from the time of speech.
+
+Both commands accept an inclusive `--window` from 0 to 3600 seconds. Use `--offline` after loading the session. Moments need just radio and driver records, or a local timeline via `--file`. Highlights need the session's timestamped event records. The event text in exported timelines lacks those timestamps.
+
+```python
+import f1radio
+
+session = f1radio.load_by_key(11291)
+for hit in session.select(driver="NOR").highlights(events=["pit_stop", "overtake"], window=30):
+    for event in hit.events:
+        print(hit.driver, hit.lap, event.kind, event.offset_seconds, event.description)
+
+for moment in session.moments(window=0):
+    print(moment.date, moment.drivers)
+```
+
+Use `session.highlights(spoiler_free=True)` for past and simultaneous events. A session loaded with `spoiler_free=True` already applies this restriction. For local markers use `RadioTimeline.from_file("radio.json").moments(window=15)`.
+
 ## Local replay
 
 A replay can use timestamps alone, including when a provider has no clips. Save this fictional example as `radio.json` and optionally put your own authorized recording beside it.
