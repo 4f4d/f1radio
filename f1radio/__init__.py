@@ -14,8 +14,7 @@
 
 """f1radio — F1 team radio with race context.
 
-Data sourced from OpenF1 (https://openf1.org) under CC BY-NC-SA 4.0.
-Audio files are hosted by Formula One Management.
+Historical indexes from OpenF1 and F1Archive. See NOTICE for data and media rights.
 """
 
 from __future__ import annotations
@@ -32,13 +31,16 @@ from f1radio.exceptions import (
 from f1radio.highlights import Highlight, RaceEvent, RadioMoment
 from f1radio.loader import load, _build_clips
 from f1radio.models import Clip, ClipContext, ClipList, Session
-from f1radio.replay import RadioTimeline
+from f1radio.providers import sources
+from f1radio.replay import LapBookmark, RadioTimeline
 from f1radio.resolver import resolve_session as _resolve_session
 
 __all__ = [
     "load",
     "load_by_key",
     "coverage",
+    "sources",
+    "LapBookmark",
     "clear_cache",
     "cache_info",
     "set_cache_dir",

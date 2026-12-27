@@ -1,6 +1,6 @@
 # f1radio
 
-Explore selected F1 team radio clips alongside positions, tyres, gaps and race events. The Python library and command-line tool use [OpenF1's historical API](https://openf1.org/docs/#team-radio) from 2023 onwards. No FastF1, F1 TV login, API key or paid service is required for this historical client.
+Explore selected F1 team radio clips alongside positions, tyres, gaps and race events. The terminal tool and Python library use [OpenF1](https://openf1.org/docs/#team-radio) by default from 2023. Choose [F1Archive](https://f1archive.org/docs) for historical radio from 2018, or compare both indexes. No FastF1 installation, F1 TV login, API key or paid service is required.
 
 ## Install
 
@@ -10,6 +10,41 @@ python -m pip install 'f1radio[playback]'  # optional audio player
 ```
 
 Python 3.9 or later. On macOS and Linux, quote extras in the shell. See [GitHub Releases](https://github.com/4f4d/f1radio/releases) for versioned wheels and source archives. To install a downloaded wheel, run `python -m pip install path/to/file.whl`.
+
+## Choose a radio source
+
+```sh
+f1radio info 2021 "Abu Dhabi" R --source f1archive
+f1radio sources 2026 Canada
+f1radio coverage 2026 --source merged --json
+f1radio export 2026 Canada R --source merged -o canada.json
+f1radio moments --file canada.json
+```
+
+| Source | What it reads | When to use it |
+|---|---|---|
+| `openf1` (default) | OpenF1 radio and optional race context | Existing scripts, exact numeric session keys and enriched highlights |
+| `f1archive` | F1Archive's own calendar, drivers and radio index | Older sessions or working without OpenF1 |
+| `merged` | Both radio indexes where available, with optional OpenF1 context | Find extra clips even when both providers have recordings |
+
+The `sources` command compares indexes without fetching audio. It reports shared entries, listed mirrors and provider failures. Add `--json` for details, `--offline` to use the local cache, or `--force` to refresh. A mirror is another location for one file. The command cannot verify playback from a listing. For four 2026 races with empty indexes it also prints an official Radio Rewind link. These edited videos stay separate from the synchronized timeline.
+
+The merged view matches sessions by meeting name, UTC date and session type, then compares original recording URLs within that session. Two different files can share a driver and UTC timestamp. Both survive. If providers disagree on the driver or time for the same URL, the OpenF1 record wins and the conflict appears in `sources --json`. A provider outage can produce a partial result. Missing counts are unknown, shown as `?` in tables or `null` in JSON. Access denials and throttling stop the lookup. Availability can change.
+
+```python
+import f1radio
+
+archive = f1radio.load(2021, "Abu Dhabi", source="f1archive", verbose=False)
+print(archive.archive_key, archive.session_key)  # archive slug and None
+session = f1radio.load(2026, "Canada", source="merged", verbose=False)
+print(session.source_report)
+for clip in session.clips:
+    print(clip.driver, clip.date, clip.sources, clip.archive_id)
+```
+
+Use a year and meeting name with F1Archive. Numeric `--session-key` values identify OpenF1 sessions and work with `openf1` or `merged`. The archive supplies UTC markers and driver names. Lap numbers, positions and race events require OpenF1 context. Use `--basic` for a merged export without that context. When a country hosts multiple events, use the full Grand Prix name. For an unnumbered single practice use `FP1`.
+
+Both new source modes default to metadata only. To retrieve recordings you have permission to use, explicitly call `clip.download()`, set `audio=True` or use `f1radio download` with your chosen source. An indexed archive mirror is tried only when the original host reports the file missing (404 or 410). Imported files and offline loads never fetch media.
 
 ## Explore a session
 
@@ -26,7 +61,7 @@ session.export_csv("monza.csv")
 
 Select a circuit or meeting with `R`, `Q`, `S`, `SQ`, `SS`, `FP1`, `FP2` or `FP3`. Use a specific name such as Monza when a country hosts multiple races. Race and Sprint are distinct sessions.
 
-- `audio=False` skips audio downloads. The original `load()` API defaults to fetching available recordings. Only download audio you have permission to use. `clip.local_path` is `None` if audio is unavailable. Use `clip.play()` for local playback with the optional player.
+- `audio=False` skips audio downloads. For compatibility, `load()` with the default OpenF1 source fetches available recordings unless you set `audio=False`. Only download audio you have permission to use. `clip.local_path` is `None` if audio is unavailable. Use `clip.play()` for local playback with the optional player.
 - `enrich=False` requests only radio and driver information. Missing context fields are `None`. A lap is assigned only when its time interval is known. Last and best times refer to completed laps. Tyre age counts completed laps at the start of the selected lap.
 - `spoiler_free=True` excludes future events from each clip's context. The complete session event log remains available separately. Default windows are ±10 seconds for race control and ±15 seconds for overtakes and pit stops.
 - `offline=True` reads only cached data. Use the same selector after a successful load. Missing datasets raise `CacheError`. A failed request raises `APIError` or a partial-context warning. Missing radio is a valid empty result.
@@ -101,8 +136,11 @@ A replay can use timestamps alone, including when a provider has no clips. Save 
 {
   "year": 2026, "race": "Example Grand Prix", "session_type": "Race",
   "clips": [
-    {"date": "2026-06-01T13:00:00Z", "driver": "ABC", "lap": 2},
+    {"date": "2026-06-01T13:00:00Z", "driver": "ABC", "lap": 2, "note": "Restart"},
     {"date": "2026-06-01T13:00:15Z", "driver": "XYZ", "local_path": "my-clip.mp3"}
+  ],
+  "bookmarks": [
+    {"driver": "ABC", "lap": 8, "note": "Pit stop, exact time unknown"}
   ]
 }
 ```
@@ -110,8 +148,11 @@ A replay can use timestamps alone, including when a provider has no clips. Save 
 ```bash
 f1radio timeline radio.json --at 2026-06-01T13:00:10Z
 f1radio timeline radio.json --details
+f1radio timeline radio.json --bookmarks
 f1radio timeline radio.json --play 2  # requires my-clip.mp3 and the playback extra
 ```
+
+To share community markers, include UTC dates with driver names and optional notes. Omit audio and private paths. Use a separate `bookmarks` array for entries with only a driver, positive lap number and note. Either array can appear on its own. Bookmarks remain in file order and never appear in timed playback, cutoffs or multi-driver groups. For a bookmark with your own relative MP3 path, use `timeline radio.json --bookmarks --play 1`. In Python, read `timeline.bookmarks`.
 
 Use `--details` to see saved positions, tyres, gaps, laps and nearby events. Clip numbers start at 1 in chronological order. With `--at`, only visible rows can be played. Playback is explicit and local. The time cutoff filters clips, so export with `--spoiler-free` if each clip should exclude later events.
 
@@ -131,14 +172,14 @@ Local files are limited to 8 MiB of JSON. The reader ignores remote URLs. It acc
 
 ## Storage and availability
 
-A new per-user cache keeps each OpenF1 session key separate. Legacy caches inside the package are left untouched because old session labels may be incorrect. Use `f1radio.get_cache_dir()` to locate the new cache. Set a dedicated empty directory with `f1radio.set_cache_dir(path)`. Inactive sessions expire after 30 days. Empty results are rechecked after five minutes online.
+The per-user cache separates numeric OpenF1 keys and F1Archive session slugs. The merged view is rebuilt from those independent indexes. Run the same selector online first to populate the data you need offline. Legacy caches inside the package are left untouched because old session labels may be incorrect. Use `f1radio.get_cache_dir()` to locate the new cache. Set a dedicated empty directory with `f1radio.set_cache_dir(path)`. Inactive sessions expire after 30 days. Empty results are rechecked after five minutes online.
 
-OpenF1 publishes a selection of recordings and some sessions have no radio. The free historical window begins 30 minutes after a session ends. This client does not access sponsor feeds or sign into protected timing archives. The in-process limit is 2.5 requests per second and 28 per minute. Independent processes share the provider's quota. Use `f1radio.stats.summary()` to inspect request counts.
+OpenF1 publishes a selection of recordings and some sessions have no radio. The OpenF1 client waits until 30 minutes after the published end when available. F1Archive must mark a session archived and its start time must be in the past. Its season listing omits individual end times. This client does not access sponsor feeds or sign into protected timing archives. Metadata requests are limited in-process to 28 per minute per provider, with at most 2.5 per second for OpenF1 and one per second for F1Archive. Independent processes share the provider's quota. Use `f1radio.stats.summary()` to inspect request counts.
 
 For empty results, missing cached datasets and silent markers, see [Troubleshooting historical radio](https://github.com/4f4d/f1radio/blob/main/docs/troubleshooting.md).
 
 ## Rights and contributions
 
-This is an unofficial fan project, unaffiliated with Formula 1. The [Apache 2.0 license](https://github.com/4f4d/f1radio/blob/main/LICENSE) covers this code. [OpenF1](https://openf1.org/) describes personal, educational and non-commercial access. Audio remains on the provider's servers and is subject to separate rights. No recordings are included. Review the [NOTICE](https://github.com/4f4d/f1radio/blob/main/NOTICE) and [Formula 1 guidelines](https://www.formula1.com/en/toolbar/guidelines.html) before using or sharing data.
+This is an unofficial fan project, unaffiliated with Formula 1. The [Apache 2.0 license](https://github.com/4f4d/f1radio/blob/main/LICENSE) covers this code. [OpenF1](https://openf1.org/) describes personal, educational and non-commercial access. [F1Archive describes its upstream sources and media rights](https://f1archive.org/about). The recordings are subject to separate rights. No recordings are included. Review the [NOTICE](https://github.com/4f4d/f1radio/blob/main/NOTICE) and [Formula 1 guidelines](https://www.formula1.com/en/toolbar/guidelines.html) before using or sharing data.
 
 See [CONTRIBUTING.md](https://github.com/4f4d/f1radio/blob/main/CONTRIBUTING.md) for setup and tests. Please use synthetic fixtures in contributions.

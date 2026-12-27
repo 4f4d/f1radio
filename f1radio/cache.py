@@ -73,6 +73,13 @@ def _sanitize_name(name: str) -> str:
     return "".join(c if c.isalnum() or c in "-_" else "_" for c in name).strip("_").lower()
 
 
+def _metadata_path(session_dir: Path) -> Path:
+    # Versions through 1.3.0 assume every metadata.json has an OpenF1 key.
+    # Keep archive manifests invisible to their numeric session lookup.
+    archive = session_dir / "archive.json"
+    return archive if archive.is_symlink() or archive.is_file() else session_dir / "metadata.json"
+
+
 def _atomic_json(path: Path, value: Any, *, indent: Optional[int] = None) -> None:
     """Write JSON without exposing a truncated cache file after interruption."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -193,7 +200,7 @@ class CacheManager:
 
     def is_cached(self, year: int, race: str, session_type: str) -> bool:
         session_dir = self._session_dir(year, race, session_type)
-        metadata_path = session_dir / "metadata.json"
+        metadata_path = _metadata_path(session_dir)
         return (
             self._session_owned(session_dir)
             and not metadata_path.is_symlink()
@@ -250,7 +257,7 @@ class CacheManager:
         for session_dir in sorted(self._root.iterdir()):
             if session_dir.is_symlink() or not session_dir.is_dir() or not self._session_owned(session_dir):
                 continue
-            path = session_dir / "metadata.json"
+            path = _metadata_path(session_dir)
             if path.is_symlink() or not path.is_file():
                 continue
             try:
@@ -263,7 +270,8 @@ class CacheManager:
 
     def save_metadata(self, year: int, race: str, session_type: str, metadata: Dict[str, Any]) -> None:
         session_dir = self._ensure_session(year, race, session_type)
-        metadata_path = session_dir / "metadata.json"
+        filename = "archive.json" if metadata.get("archive_key") else "metadata.json"
+        metadata_path = session_dir / filename
         if metadata_path.is_symlink():
             raise CacheError(f"Refusing to overwrite symlink cache file: {metadata_path}")
         try:
@@ -276,7 +284,7 @@ class CacheManager:
         session_dir = self._session_dir(year, race, session_type)
         if not self._session_owned(session_dir):
             return None
-        path = session_dir / "metadata.json"
+        path = _metadata_path(session_dir)
         if path.is_symlink() or not path.is_file():
             return None
         try:
@@ -351,7 +359,8 @@ class CacheManager:
         except (OSError, ValueError):
             return False
 
-    def download_mp3(self, url: str, dest_path: str, force_refresh: bool = False) -> bool:
+    def download_mp3(self, url: str, dest_path: str, force_refresh: bool = False, *,
+                     mirror: Optional[str] = None) -> bool:
         dest = Path(dest_path)
         if dest.is_symlink() or dest.parent.is_symlink() or dest.parent.parent.is_symlink():
             logger.warning("Refusing to overwrite symlink audio destination: %s", dest)
@@ -359,6 +368,8 @@ class CacheManager:
         if not force_refresh and dest.is_file() and self._valid_audio(dest):
             return True
         dest.parent.mkdir(parents=True, exist_ok=True)
+        if mirror:
+            return self._client.download_file(url, str(dest), mirror=mirror)
         return self._client.download_file(url, str(dest))
 
     def download_all_mp3s(
@@ -366,6 +377,7 @@ class CacheManager:
         downloads: List[Tuple[str, str]],
         verbose: bool = True,
         force_refresh: bool = False,
+        mirrors: Optional[Dict[str, str]] = None,
     ) -> int:
         if not downloads:
             return 0
@@ -389,7 +401,8 @@ class CacheManager:
         try:
             with ThreadPoolExecutor(max_workers=4) as executor:
                 futures = {
-                    executor.submit(self.download_mp3, url, dest, force_refresh): (url, dest)
+                    executor.submit(self.download_mp3, url, dest, force_refresh,
+                                    mirror=(mirrors or {}).get(url)): (url, dest)
                     for url, dest in pending
                 }
                 for future in as_completed(futures):
@@ -482,6 +495,8 @@ class CacheManager:
             ) if metadata else session_dir.name
             if metadata and metadata.get("session_key") is not None:
                 label += f" [{metadata['session_key']}]"
+            elif metadata and metadata.get("archive_key"):
+                label += " [F1Archive]"
             info["sessions"][label] = {
                 "size_mb": round(session_bytes / (1024 * 1024), 2),
                 "mp3_count": mp3_count,
@@ -494,7 +509,7 @@ class CacheManager:
 
     @staticmethod
     def load_metadata_from_dir(session_dir: Path) -> Optional[Dict[str, Any]]:
-        path = session_dir / "metadata.json"
+        path = _metadata_path(session_dir)
         if path.is_symlink() or not path.is_file():
             return None
         try:

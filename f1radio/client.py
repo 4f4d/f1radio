@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -170,6 +171,7 @@ class OpenF1Client:
             "User-Agent": f"f1radio/{__version__} (https://github.com/4f4d/f1radio)",
             "Accept": "application/json",
         })
+        self._media_stopped = threading.Event()
         self._rate_limiter = _global_rate_limiter
         self._max_retries = max(0, max_retries)
         self._timeout = timeout
@@ -199,7 +201,7 @@ class OpenF1Client:
             delay = 2 ** attempt
             try:
                 resp = self._session.get(url, params=params, timeout=self._timeout,
-                                         headers=headers, allow_redirects=False)
+                                         headers=headers, allow_redirects=False, auth=lambda request: request)
             except requests.exceptions.RequestException as exc:
                 error = APIError(408 if isinstance(exc, requests.Timeout) else 0, str(exc))
                 consecutive_429 = 0
@@ -282,10 +284,12 @@ class OpenF1Client:
             "session_key": session_key, "driver_number": driver_number,
         })
 
-    def download_file(self, url: str, dest_path: str) -> bool:
+    def download_file(self, url: str, dest_path: str, *, mirror: Optional[str] = None) -> bool:
         """Save a public recording atomically. Never follow redirects or send logins."""
         dest = Path(dest_path)
         tmp = None
+        if self._media_stopped.is_set():
+            return False
         try:
             parsed = urlsplit(url)
             if (parsed.scheme != "https" or parsed.netloc != "livetiming.formula1.com"
@@ -293,10 +297,33 @@ class OpenF1Client:
                     or not parsed.path.lower().endswith(".mp3") or ".." in parsed.path
                     or parsed.query or parsed.fragment):
                 raise ValueError("Unsupported recording URL")
+
+            def fetch(target):
+                if self._media_stopped.is_set():
+                    raise ValueError("Audio requests stopped for this batch")
+                response = self._session.get(target, timeout=self._timeout, stream=True,
+                                             allow_redirects=False, headers={"Accept": "audio/mpeg"},
+                                             auth=lambda request: request)
+                if response.status_code in (401, 403, 429):
+                    self._media_stopped.set()
+                    if response.status_code == 429:
+                        stats.log_rate_limited()
+                return response
+
             time.sleep(0.1)
-            resp = self._session.get(url, timeout=self._timeout, stream=True,
-                                     allow_redirects=False, headers={"Accept": "audio/mpeg"},
-                                     auth=lambda request: request)
+            resp = fetch(url)
+            # Only use an independently indexed mirror for a missing file.
+            # Never turn an access denial, quota response or redirect into a retry.
+            if resp.status_code in (404, 410) and mirror and re.fullmatch(
+                r"https://f1archive\.org/media/radio/[0-9]{4}/[a-z0-9-]+/[a-z0-9-]+/[1-9][0-9]*\.mp3",
+                mirror,
+            ):
+                from f1radio.archive import _limiter
+                resp.close()
+                if self._media_stopped.is_set():
+                    return False
+                _limiter.wait()
+                resp = fetch(mirror)
             try:
                 if resp.status_code != 200:
                     raise ValueError(f"Recording HTTP {resp.status_code}")

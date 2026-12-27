@@ -8,12 +8,15 @@ from __future__ import annotations
 import json
 import re
 from bisect import bisect_right
-from dataclasses import fields
+from dataclasses import dataclass, fields
 from datetime import datetime, timezone
+from functools import cache
 from pathlib import Path
+from typing import Optional
 
 from f1radio.audio import valid_audio
-from f1radio.cache import CACHE_FORMAT_VERSION, get_cache_dir
+from f1radio.cache import CACHE_FORMAT_VERSION, CacheManager, get_cache_dir
+from f1radio.exceptions import CacheError
 from f1radio.models import Clip, ClipContext, ClipList
 from f1radio.utils import _parse_iso_datetime
 
@@ -47,7 +50,20 @@ def _timestamp(value):
     return _parse_iso_datetime(value)
 
 
-def _local_audio(value, directory, session_key):
+def _archive_audio_root(year, race, kind, archive_key):
+    """Trust absolute archive paths only for a matching, owned session."""
+    manager = CacheManager(offline=True)
+    try:
+        meta = manager.load_metadata(year, archive_key, kind)
+    except (CacheError, OSError, ValueError, RecursionError):
+        return None
+    if (not meta or meta.get("session_key") is not None or meta.get("archive_key") != archive_key
+            or meta.get("year") != year or meta.get("race") != race or meta.get("session_type") != kind):
+        return None
+    return manager.get_cache_path(year, archive_key, kind) / "audio"
+
+
+def _local_audio(value, directory, cache_audio_root):
     if not isinstance(value, str) or not value or "\x00" in value or value.startswith(("//", "\\\\")):
         return None
     if ":" in value and not Path(value).is_absolute():
@@ -57,10 +73,8 @@ def _local_audio(value, directory, session_key):
         return None
     root = directory
     if raw.is_absolute():
-        if not session_key:
-            return None
-        root = get_cache_dir() / f"v{CACHE_FORMAT_VERSION}_session_{session_key}" / "audio"
-        if raw.parent != root or root.is_symlink() or root.parent.is_symlink():
+        root = cache_audio_root()
+        if root is None or raw.parent != root or root.is_symlink() or root.parent.is_symlink():
             return None
     file = root / raw
     try:
@@ -72,14 +86,54 @@ def _local_audio(value, directory, session_key):
         return None
 
 
-class RadioTimeline:
-    """A local list ordered by UTC, safe to query repeatedly after rewinds."""
+@dataclass(frozen=True)
+class LapBookmark:
+    """A local lap reference with no known replay time."""
 
-    def __init__(self, clips, *, year, race, session_type, session_key=None):
+    driver: str
+    lap: int
+    note: str
+    local_path: Optional[str] = None
+
+    @property
+    def audio_available(self) -> bool:
+        return bool(self.local_path and valid_audio(self.local_path))
+
+    def play(self, block: bool = True) -> None:
+        """Play only an attached, still-valid local MP3."""
+        from f1radio.exceptions import PlaybackError
+        from f1radio.playback import play_audio
+
+        if not self.local_path or not Path(self.local_path).is_file():
+            raise FileNotFoundError("No local audio for this bookmark. Attach a local MP3 first.")
+        if not self.audio_available:
+            raise PlaybackError("The local MP3 is invalid or incomplete. Replace it before playback.")
+        play_audio(self.local_path, block=block)
+
+
+def _bookmark(row, index, directory, cache_audio_root):
+    if not isinstance(row, dict) or row.keys() - {"driver", "lap", "note", "local_path"}:
+        raise ValueError(f"Bookmark {index} accepts only driver, lap, note and local_path")
+    for name in ("driver", "note"):
+        if not isinstance(row.get(name), str) or not row[name].strip():
+            raise ValueError(f"Bookmark {index} requires a {name}")
+    if type(row.get("lap")) is not int or row["lap"] <= 0:
+        raise ValueError(f"Bookmark {index} requires a positive lap number")
+    return LapBookmark(row["driver"], row["lap"], row["note"],
+                       _local_audio(row.get("local_path"), directory, cache_audio_root))
+
+
+class RadioTimeline:
+    """UTC-ordered clips and separate lap bookmarks in manifest order."""
+
+    def __init__(self, clips, *, year, race, session_type, session_key=None,
+                 archive_key=None, bookmarks=()):
         self.year = year
         self.race = race
         self.session_type = session_type
         self.session_key = session_key
+        self.archive_key = archive_key
+        self.bookmarks: list[LapBookmark] = list(bookmarks)
         self.clips = ClipList(sorted(clips, key=lambda c: _parse_iso_datetime(c.date)))
         self._times = [_parse_iso_datetime(c.date) for c in self.clips]
 
@@ -87,7 +141,8 @@ class RadioTimeline:
     def from_session(cls, session):
         """Build a timeline from an already loaded session or selection."""
         return cls(session.clips, year=session.year, race=session.race,
-                   session_type=session.session_type, session_key=session.session_key)
+                   session_type=session.session_type, session_key=session.session_key,
+                   archive_key=session.archive_key)
 
     @classmethod
     def from_file(cls, path):
@@ -99,8 +154,12 @@ class RadioTimeline:
             data = json.loads(source.read_text(encoding="utf-8"))
         except RecursionError as error:
             raise ValueError("Timeline JSON is nested too deeply") from error
-        if not isinstance(data, dict) or not isinstance(data.get("clips"), list):
+        if not isinstance(data, dict) or ("clips" not in data and "bookmarks" not in data):
+            raise ValueError("Expected a clips or bookmarks array")
+        if not isinstance(data.get("clips", []), list):
             raise ValueError("Expected a clips array")
+        if not isinstance(data.get("bookmarks", []), list):
+            raise ValueError("Expected a bookmarks array")
         year, race, kind = data.get("year"), data.get("race"), data.get("session_type")
         key = data.get("session_key")
         if type(year) is not int or not isinstance(race, str) or not race.strip():
@@ -109,9 +168,26 @@ class RadioTimeline:
             raise ValueError("Expected year, race and session_type")
         if key is not None and (type(key) is not int or key <= 0):
             raise ValueError("Invalid session key")
+        archive_key = data.get("archive_key")
+        if archive_key is not None and (
+            not isinstance(archive_key, str) or len(archive_key) > 200
+            or not re.fullmatch(r"[0-9]{4}(?:-[a-z0-9]+){2,}", archive_key)
+            or not archive_key.startswith(f"{year}-")
+        ):
+            raise ValueError("Invalid archive key")
+
+        @cache
+        def cache_audio_root():
+            # Consult the cache at most once and only for absolute paths.
+            if key is not None:
+                return get_cache_dir() / f"v{CACHE_FORMAT_VERSION}_session_{key}" / "audio"
+            if archive_key:
+                return _archive_audio_root(year, race, kind, archive_key)
+            return None
+
         directory = source.resolve().parent
         clips = ClipList()
-        for index, row in enumerate(data["clips"]):
+        for index, row in enumerate(data.get("clips", [])):
             if not isinstance(row, dict):
                 raise ValueError(f"Invalid clip {index}")
             date, driver = row.get("date"), row.get("driver")
@@ -132,11 +208,26 @@ class RadioTimeline:
             if any(row.get(k) is not None and not isinstance(row[k], str)
                    for k in ("time", "driver_name", "team")):
                 raise ValueError(f"Invalid clip labels at clip {index}")
-            audio = _local_audio(row.get("local_path"), directory, key)
+            note = row.get("note")
+            if note is not None and not isinstance(note, str):
+                raise ValueError(f"Clip {index} has invalid note")
+            sources = row.get("sources", [])
+            if not isinstance(sources, list) or any(
+                name not in ("openf1", "f1archive", "local") for name in sources
+            ):
+                raise ValueError(f"Clip {index} has invalid sources")
+            archive_id = row.get("archive_id")
+            if archive_id is not None and (type(archive_id) is not int or archive_id <= 0):
+                raise ValueError(f"Clip {index} has invalid archive_id")
+            audio = _local_audio(row.get("local_path"), directory, cache_audio_root)
             clips.append(Clip(driver, number, row.get("driver_name") or driver, row.get("team") or "",
                               row.get("time") or stamp.strftime("%H:%M:%S UTC"), date,
-                              lap, "", audio, context))
-        return cls(clips, year=year, race=race, session_type=kind, session_key=key)
+                              lap, "", audio, context, note=note, sources=tuple(sources),
+                              archive_id=archive_id))
+        bookmarks = [_bookmark(row, index, directory, cache_audio_root)
+                     for index, row in enumerate(data.get("bookmarks", []))]
+        return cls(clips, year=year, race=race, session_type=kind, session_key=key,
+                   archive_key=archive_key, bookmarks=bookmarks)
 
     def moments(self, window=0):
         """Group simultaneous markers from different drivers without fetching data."""

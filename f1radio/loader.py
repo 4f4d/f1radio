@@ -32,7 +32,7 @@ def _manifest(client, year, race, session, refresh, offline):
     query = race.strip().casefold()
     if not refresh:
         matches = [item for item in CacheManager(client).iter_metadata()
-                   if item.get("year") == year and item.get("session_type") == name
+                   if not item.get("archive_key") and item.get("year") == year and item.get("session_type") == name
                    and query in item.get("aliases", [])]
         if len(matches) == 1:
             return matches[0]
@@ -59,7 +59,7 @@ def _metadata(row, year, name, query):
 
 
 def _build_clips(radio_data, context, cache_audio_dir: Path, session_start: Optional[str],
-                 *, spoiler_free=False):
+                 *, spoiler_free=False, provenance=None):
     drivers = context.get("drivers", [])
     enrich = ContextEnricher(
         context.get("position", []), context.get("intervals", []), context.get("stints", []),
@@ -86,14 +86,18 @@ def _build_clips(radio_data, context, cache_audio_dir: Path, session_start: Opti
         digest = hashlib.sha256(identity.encode()).hexdigest()[:24]
         path = cache_audio_dir / f"{number}_{digest}.mp3"
         details = enrich.enrich(date, number) if enrich else ClipContext()
+        info = (provenance or {}).get(url, {})
         clips.append(Clip(code, number, full_name, team, relative, date,
-                          details.lap_number, url, str(path), details))
+                          details.lap_number, url, str(path), details,
+                          sources=info.get("sources", ("openf1",)),
+                          archive_id=info.get("archive_id"), _mirror_url=info.get("mirror_url")))
     clips.sort(key=lambda clip: _parse_iso_datetime(clip.date).timestamp())
     return clips
 
 
 def _read_session(client, meta, *, verbose, force_refresh=False, audio=True,
-                  offline=False, enrich=True, spoiler_free=False, index_only=False):
+                  offline=False, enrich=True, spoiler_free=False, index_only=False,
+                  archive_rows=None, report=None):
     key = meta["session_key"]
     selector = (meta["year"], meta["race"], meta["session_type"])
     cache = CacheManager(client, session_key=key, offline=offline)
@@ -120,39 +124,42 @@ def _read_session(client, meta, *, verbose, force_refresh=False, audio=True,
         return data
 
     radio = rows("team_radio")
+    open_count = len(radio)
+    provenance = None
+    if report is not None:
+        from f1radio.providers import combine
+        radio, provenance = combine(radio, archive_rows, report)
     context = {}
     if radio and not index_only:
         for endpoint in CONTEXT if enrich else ("drivers",):
             try:
                 context[endpoint] = rows(endpoint)
-            except APIError as error:
-                if force_refresh or error.status_code in (401, 403, 429):
+            except (APIError, CacheError) as error:
+                if isinstance(error, APIError) and error.status_code in (401, 403, 429):
+                    raise
+                if report is not None and (offline or isinstance(error, APIError)):
+                    # A context outage must not discard a successful radio union.
+                    report.setdefault("missing_context", []).append(endpoint)
+                    continue
+                if force_refresh or isinstance(error, CacheError):
                     raise
                 warnings.warn(f"Partial context for {key}. {error}", stacklevel=2)
     elif verbose and not radio:
         warnings.warn(f"No published radio for session {key}", stacklevel=2)
+    if archive_rows:
+        from f1radio.providers import add_drivers
+        add_drivers(context, archive_rows)
     clips = _build_clips(radio, context, path / "audio", meta.get("date_start"),
-                         spoiler_free=spoiler_free)
+                         spoiler_free=spoiler_free, provenance=provenance)
     if not offline:
         # Finish fetching and parsing first. A failed refresh leaves good rows intact.
         for endpoint, data in pending.items():
             cache.save_context(*selector, endpoint, data)
         previous = cache.load_metadata(*selector) or {}
         aliases = sorted(set(previous.get("aliases", [])) | set(meta["aliases"]))
-        cache.save_metadata(*selector, {**meta, "aliases": aliases, "total_clips": len(clips)})
-        if audio and clips:
-            count = cache.download_all_mp3s(
-                [(clip.recording_url, clip.local_path) for clip in clips],
-                verbose=verbose, force_refresh=force_refresh,
-            )
-            if count < len(clips):
-                warnings.warn(f"Audio available for {count} of {len(clips)} clips", stacklevel=2)
-    for clip in clips:
-        if not offline:
-            clip._download_target = clip.local_path
-            clip._session_key = key
-        if index_only or not valid_audio(clip.local_path):
-            clip.local_path = None
+        cache.save_metadata(*selector, {**meta, "aliases": aliases, "total_clips": open_count})
+    _attach_audio(clips, cache, meta, audio=audio, offline=offline, force_refresh=force_refresh,
+                  verbose=verbose, index_only=index_only)
     events = sorted(context.get("race_control", []), key=lambda row: row.get("date") or "")
     # Keep the original timestamps for adjustable windows. There is no need
     # to retain large lap, position and interval tables after enrichment.
@@ -164,16 +171,43 @@ def _read_session(client, meta, *, verbose, force_refresh=False, audio=True,
     return result
 
 
+def _attach_audio(clips, cache, meta, *, audio, offline, force_refresh, verbose, index_only):
+    if audio and not offline and clips:
+        count = cache.download_all_mp3s(
+            [(c.recording_url, c.local_path) for c in clips],
+            verbose=verbose, force_refresh=force_refresh,
+            mirrors={c.recording_url: c._mirror_url for c in clips if c._mirror_url},
+        )
+        if count < len(clips):
+            warnings.warn(f"Audio available for {count} of {len(clips)} clips", stacklevel=2)
+    for clip in clips:
+        if not offline:
+            clip._download_target = clip.local_path
+            clip._session_key = meta.get("session_key")
+            clip._archive_key = meta.get("archive_key")
+        if index_only or not valid_audio(clip.local_path):
+            clip.local_path = None
+
+
 def load(year: int, race: str, session: str = "R", verbose: bool = True,
-         force_refresh: bool = False, *, audio: bool = True, enrich: bool = True,
-         offline: bool = False, spoiler_free: bool = False) -> Session:
+         force_refresh: bool = False, *, audio: Optional[bool] = None, enrich: bool = True,
+         offline: bool = False, spoiler_free: bool = False, source: str = "openf1") -> Session:
     """Load a historical session. Set audio=False to skip audio transfers.
 
-    An offline load only reads the session cache. A missing required dataset
-    raises CacheError. Unavailable recordings have a null local_path.
+    OpenF1 preserves the original default of downloading audio. With
+    f1archive or merged, audio is opt-in. Offline loads only read the cache.
+    Unavailable recordings have a null local_path. Partial merged results are
+    marked in the session's source_report.
     """
     if offline and force_refresh:
         raise ValueError("Cannot force a refresh while offline.")
+    if source != "openf1":
+        from f1radio.providers import load_sources
+        return load_sources(year, race, session, source=source, verbose=verbose,
+                            force_refresh=force_refresh, audio=bool(audio), enrich=enrich,
+                            offline=offline, spoiler_free=spoiler_free)
+    if audio is None:
+        audio = True
     with OpenF1Client() as client:
         meta = _manifest(client, year, race, session, force_refresh, offline)
         result = _read_session(client, meta, verbose=verbose, force_refresh=force_refresh,

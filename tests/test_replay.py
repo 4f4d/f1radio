@@ -13,6 +13,7 @@ from f1radio import cache
 STAMP = "2025-01-01T00:00:00Z"
 NOW = datetime(2025, 1, 1, tzinfo=timezone.utc)
 RECORD = {"driver": "ABC", "date": STAMP}
+BOOKMARK = {"driver": "XYZ", "lap": 5, "note": "Box this lap"}
 AUDIO = (bytes.fromhex("fffb9000") + bytes(413)) * 2
 
 
@@ -58,12 +59,87 @@ def test_local_markers_cannot_download_or_follow_external_paths(tmp_path):
     source = write(folder / "radio.json", [
         dict(RECORD, local_path=name, recording_url="https://example.invalid/radio")
         for name in paths
-    ])
-    clips = RadioTimeline.from_file(source).clips
+    ], bookmarks=[dict(BOOKMARK, local_path=name) for name in paths])
+    timeline = RadioTimeline.from_file(source)
+    clips = timeline.clips
     assert len(clips) == len(paths)
     assert all(not clip.local_path and not clip.recording_url for clip in clips)
+    assert len(timeline.bookmarks) == len(paths)
+    assert all(not item.local_path for item in timeline.bookmarks)
+    with pytest.raises(FileNotFoundError):
+        timeline.bookmarks[0].play()
     with pytest.raises(CacheError):
         clips[0].download()
+
+
+def test_bookmarks_never_enter_utc_replay(tmp_path):
+    path = write(tmp_path / "markers.json", [
+        dict(RECORD, note="Team call", lap=5, sources=["local"]),
+        dict(RECORD, driver="DEF", sources=["openf1", "f1archive"], archive_id=25,
+             recording_url="https://example.invalid/file.mp3"),
+    ], bookmarks=[BOOKMARK, dict(BOOKMARK, lap=1)])
+    timeline = RadioTimeline.from_file(path)
+    assert [item.lap for item in timeline.bookmarks] == [5, 1]
+    assert timeline.bookmarks[0].note == "Box this lap"
+    assert not hasattr(timeline.bookmarks[0], "date")
+    a, b = timeline.clips
+    assert a.note == "Team call" and a.sources == ("local",)
+    assert b.note is None and b.sources == ("openf1", "f1archive")
+    assert b.archive_id == 25 and not b.recording_url
+    with pytest.raises(CacheError):
+        b.download()
+    assert timeline.visible_at(NOW) == [a, b]
+    assert timeline.next_after(NOW) is None
+    group, = timeline.moments()
+    assert group.drivers == ("ABC", "DEF")
+
+
+def test_bookmarks_only_explicit_local_playback(tmp_path, monkeypatch):
+    from f1radio import PlaybackError
+
+    play = Mock()
+    monkeypatch.setattr("f1radio.playback.play_audio", play)
+    audio = tmp_path / "local.mp3"
+    audio.write_bytes(AUDIO)
+    path = tmp_path / "bookmarks.json"
+    path.write_text(json.dumps({"year": 2025, "race": "Example", "session_type": "Race",
+                                "bookmarks": [dict(BOOKMARK, local_path=audio.name)]}))
+    timeline = RadioTimeline.from_file(path)
+    assert not timeline.clips and not timeline.visible_at(NOW)
+    assert timeline.next_after(NOW) is None and not timeline.moments()
+    item, = timeline.bookmarks
+    assert item.audio_available and item.driver == "XYZ"
+    play.assert_not_called()
+    item.play(block=False)
+    play.assert_called_once_with(str(audio.resolve()), block=False)
+    audio.write_bytes(b"truncated")
+    assert not item.audio_available
+    with pytest.raises(PlaybackError, match="invalid"):
+        item.play()
+    audio.unlink()
+    with pytest.raises(FileNotFoundError):
+        item.play()
+    assert play.call_count == 1
+
+
+@pytest.mark.parametrize("bookmarks", [
+    None, {}, [None], [{}], [dict(BOOKMARK, driver=" ")], [dict(BOOKMARK, note=False)],
+    [dict(BOOKMARK, lap=True)], [dict(BOOKMARK, lap=0)], [dict(BOOKMARK, lap="5")],
+    [dict(BOOKMARK, date=STAMP)], [dict(BOOKMARK, recording_url="https://example.invalid")],
+])
+def test_invalid_bookmark_manifest(tmp_path, bookmarks):
+    with pytest.raises(ValueError, match="[Bb]ookmark"):
+        RadioTimeline.from_file(write(tmp_path / "bad.json", [], bookmarks=bookmarks))
+
+
+@pytest.mark.parametrize("field,value", [
+    ("note", []), ("sources", "openf1"), ("sources", [{}]), ("sources", ["other"]),
+    ("archive_id", True), ("archive_id", "42"), ("archive_id", 0), ("archive_id", -1),
+])
+def test_invalid_marker_metadata(tmp_path, field, value):
+    path = write(tmp_path / "bad.json", [{**RECORD, field: value}])
+    with pytest.raises(ValueError, match=f"Clip 0.*{field}"):
+        RadioTimeline.from_file(path)
 
 
 def test_local_playback_is_explicit(monkeypatch, tmp_path):
@@ -94,6 +170,45 @@ def test_export_round_trip_and_portable_markers(tmp_path):
     assert result.session_key == 3 and result.clips[0].audio_available
     session.export_json(dest, portable=True)
     assert not RadioTimeline.from_file(dest).clips[0].audio_available
+
+
+def test_archive_export_audio_requires_matching_owned_cache(tmp_path, monkeypatch):
+    key = "2025-abu-dhabi-race"
+    selector = (2025, key, "Race")
+    meta = {"year": 2025, "race": "Abu Dhabi", "session_type": "Race", "archive_key": key}
+    manager = cache.CacheManager(offline=True)
+    manager.save_metadata(*selector, meta)
+    folder = manager.get_cache_path(*selector)
+    target = folder / "audio" / "test.mp3"
+    target.parent.mkdir()
+    target.write_bytes(AUDIO)
+    clip = Clip("ABC", 44, "A", "Test", "00:00:00", STAMP, 1, "", str(target),
+                sources=("f1archive",), archive_id=42)
+    session = Session(2025, "Abu Dhabi", "Race", None, None, ClipList([clip]), archive_key=key)
+    assert RadioTimeline.from_session(session).archive_key == key
+    dest = tmp_path / "radio.json"
+    session.export_json(dest)
+    timeline = RadioTimeline.from_file(dest)
+    assert timeline.session_key is None and timeline.archive_key == key
+    assert timeline.clips[0].audio_available
+    with pytest.raises(CacheError):
+        timeline.clips[0].download(force_refresh=True)
+    for changes in ({"race": "Other"}, {"archive_key": "2025-other-race"}, {"session_key": 1}):
+        manager.save_metadata(*selector, {**meta, **changes})
+        assert not RadioTimeline.from_file(dest).clips[0].audio_available
+    manager.save_metadata(*selector, meta)
+    (folder / cache.SESSION_MARKER).unlink()
+    assert not RadioTimeline.from_file(dest).clips[0].audio_available
+    session.export_json(dest, portable=True)
+    monkeypatch.setattr(cache.CacheManager, "load_metadata",
+                        lambda *args: pytest.fail("portable timeline consulted cache"))
+    assert not RadioTimeline.from_file(dest).clips[0].audio_available
+
+
+@pytest.mark.parametrize("key", ["2024-example-race", "2025-../example-race", 123, "2025-race"])
+def test_invalid_archive_key(tmp_path, key):
+    with pytest.raises(ValueError, match="archive key"):
+        RadioTimeline.from_file(write(tmp_path / "bad.json", [RECORD], archive_key=key))
 
 
 @pytest.mark.parametrize("invalid", [
@@ -145,6 +260,9 @@ def test_seek_matches_linear_reference_across_simultaneous_clips(tmp_path):
 def test_export_restores_every_context_field(tmp_path, sample_session, portable):
     from f1radio import ClipContext
 
+    sample_session.clips[0].sources = ("openf1", "f1archive")
+    sample_session.clips[0].archive_id = 25
+    sample_session.clips[0].note = "Team call"
     sample_session.clips[0].context = ClipContext(
         position=3, gap_to_leader="+2.300s", interval_ahead="+1.000s",
         compound="SOFT", stint_number=1, tyre_age=0, last_lap_time="1:14.901",
@@ -154,6 +272,9 @@ def test_export_restores_every_context_field(tmp_path, sample_session, portable)
     target = tmp_path / "session.json"
     sample_session.export_json(target, portable=portable)
     timeline = RadioTimeline.from_file(target)
+    assert timeline.bookmarks == []
+    assert timeline.clips[0].sources == ("openf1", "f1archive")
+    assert timeline.clips[0].archive_id == 25 and timeline.clips[0].note == "Team call"
     assert [clip.context for clip in timeline.clips] == [clip.context for clip in sample_session.clips]
     assert timeline.clips.filter(event="pit") == [timeline.clips[0]]
     assert not any(clip.recording_url for clip in timeline.clips)

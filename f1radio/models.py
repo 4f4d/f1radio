@@ -93,6 +93,12 @@ class Clip:
     _download_target: Optional[str] = field(default=None, repr=False, compare=False)
     _session_key: Optional[int] = field(default=None, repr=False, compare=False)
 
+    sources: tuple[str, ...] = ()
+    archive_id: Optional[int] = None
+    note: Optional[str] = None
+    _archive_key: Optional[str] = field(default=None, repr=False, compare=False)
+    _mirror_url: Optional[str] = field(default=None, repr=False, compare=False)
+
     @property
     def audio_available(self) -> bool:
         """Whether this clip has a complete playable local file."""
@@ -108,17 +114,20 @@ class Clip:
 
         if not force_refresh and self.audio_available:
             return self.local_path
-        if not self._download_target or not self._session_key:
+        if not self._download_target or not (self._session_key or self._archive_key):
             raise CacheError("This offline or imported clip cannot be downloaded")
         with OpenF1Client() as client:
             cache = CacheManager(client, session_key=self._session_key)
             meta = next((item for item in cache.iter_metadata()
-                         if item.get("session_key") == self._session_key), None)
+                         if item.get("session_key") == self._session_key
+                         and item.get("archive_key") == self._archive_key), None)
             if not meta or Path(self._download_target).parent != (
-                cache.get_cache_path(meta["year"], meta["race"], meta["session_type"]) / "audio"
+                cache.get_cache_path(meta["year"], self._archive_key or meta["race"],
+                                     meta["session_type"]) / "audio"
             ):
                 raise CacheError("The cache changed. Reload the session first.")
-            if not cache.download_mp3(self.recording_url, self._download_target, force_refresh):
+            if not cache.download_mp3(self.recording_url, self._download_target, force_refresh,
+                                      mirror=self._mirror_url):
                 raise PlaybackError("Recording unavailable. No local file was replaced.")
         self.local_path = self._download_target
         return self.local_path
@@ -148,6 +157,12 @@ class Clip:
             "recording_url": self.recording_url,
             "local_path": self.local_path,
         }
+        if self.sources:
+            d["sources"] = list(self.sources)
+        if self.archive_id is not None:
+            d["archive_id"] = self.archive_id
+        if self.note is not None:
+            d["note"] = self.note
         # Flatten context into the dict
         ctx = self.context.to_dict()
         for key, value in ctx.items():
@@ -219,12 +234,14 @@ class Session:
     year: int
     race: str
     session_type: str
-    session_key: int
+    session_key: Optional[int]
     meeting_key: Optional[int]
     clips: ClipList = field(default_factory=ClipList)
     event_log: List[Dict[str, Any]] = field(default_factory=list)
     _highlight_data: Optional[Dict[str, List[Dict]]] = field(default=None, repr=False, compare=False)
     _spoiler_free: bool = field(default=False, repr=False, compare=False)
+    archive_key: Optional[str] = None
+    source_report: Dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
 
     @property
     def drivers(self) -> List[str]:
@@ -266,6 +283,8 @@ class Session:
         """Match selected clips with timestamped events. Positive offsets follow a clip."""
         from f1radio.highlights import highlights
 
+        if self.archive_key and not self.session_key and not self.event_log:
+            raise ValueError("Highlights require race events. Use an enriched OpenF1 or merged session.")
         if self.clips and self._highlight_data is None and not self.event_log:
             raise ValueError("Highlights need event data. Load the session with enrich=True.")
         rows = self._highlight_data or {}

@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-27
+
+- Read archived sessions from 2018 onward with `--source f1archive`, independently of OpenF1. OpenF1 stays the default.
+- Combine radio indexes with `--source merged`, preserve same-time recordings and export clip provenance. Keep each provider's cache separate.
+- Compare availability, shared entries, conflicts and partial results using `f1radio sources`. Show official Radio Rewind links for four 2026 races with empty indexes.
+- Add notes to timed markers and keep approximate laps in separate local `timeline --bookmarks` views. Playback remains explicit.
+- Honor access denials and rate limits during audio downloads. Support indexed archive mirrors for missing recordings.
+
 ## [1.3.0] - 2026-12-27
 
 - Find radio clips near pit stops, overtakes and race control events with `f1radio highlights` and `Session.highlights()`. Filter by driver, lap and event type, inspect signed offsets, or hide later events.

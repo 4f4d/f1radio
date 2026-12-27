@@ -225,3 +225,39 @@ def test_invalid_response_shape():
         get.return_value.json.return_value = {"detail": "upstream unavailable"}
         with pytest.raises(APIError):
             client.get_team_radio(555)
+
+
+@pytest.mark.parametrize("response", [401, 403, 429])
+def test_denied_media_stops_pending_downloads(tmp_path, response):
+    from f1radio.cache import CacheManager
+    mirror = "https://f1archive.org/media/radio/2024/canadian/race/457.mp3"
+    with OpenF1Client() as client, patch("f1radio.archive._limiter.wait"):
+        def denied(url, **kwargs):
+            return MagicMock(status_code=response if url == mirror else 404)
+
+        with patch.object(client._session, "get", side_effect=denied) as get:
+            downloads = [(AUDIO_URL, str(tmp_path / f"{i}.mp3")) for i in range(12)]
+            assert CacheManager(client).download_all_mp3s(
+                downloads, verbose=False, mirrors={AUDIO_URL: mirror},
+            ) == 0
+            assert 1 <= sum(call.args[0] == mirror for call in get.call_args_list) <= 4
+            assert get.call_count <= 8  # Up to four workers already in flight.
+            assert not client.download_file(AUDIO_URL, str(tmp_path / "more.mp3"))
+            assert not list(tmp_path.iterdir())
+
+
+def test_mirror_only_on_missing_original(tmp_path):
+    mirror = "https://f1archive.org/media/radio/2024/canadian/race/457.mp3"
+    with OpenF1Client() as client, patch("f1radio.archive._limiter.wait"):
+        resp = MagicMock(status_code=200, headers={})
+        resp.iter_content.return_value = [FAKE_FRAMES]
+        dest = tmp_path / "restored.mp3"
+        with patch.object(client._session, "get", side_effect=[MagicMock(status_code=404), resp]) as get:
+            assert client.download_file(AUDIO_URL, str(dest), mirror=mirror)
+            assert [c.args[0] for c in get.call_args_list] == [AUDIO_URL, mirror]
+            assert all(c.kwargs["allow_redirects"] is False for c in get.call_args_list)
+            assert dest.read_bytes() == FAKE_FRAMES
+        with patch.object(client._session, "get", return_value=MagicMock(status_code=404)) as get:
+            assert not client.download_file(AUDIO_URL, str(dest), mirror=mirror+"?bad=1")
+            assert get.call_count == 1
+            assert dest.read_bytes() == FAKE_FRAMES

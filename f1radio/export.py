@@ -52,6 +52,11 @@ def export_json(session: "Session", path: str, *, portable=False) -> None:
         "clips": [_row(clip, portable) for clip in session.clips],
     }
 
+    if session.archive_key:
+        data["archive_key"] = session.archive_key
+    if session.source_report:
+        data["source_report"] = session.source_report
+
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, default=str, ensure_ascii=False)
@@ -73,16 +78,15 @@ def export_csv(session: "Session", path: str, *, portable=False) -> None:
             writer.writerow(["No clips available"])
         return
 
-    # Get all columns from first clip's dict
-    sample = _row(session.clips[0], portable)
-    fieldnames = list(sample.keys())
+    # Optional provenance fields can appear first on a later clip.
+    rows = [_row(clip, portable) for clip in session.clips]
+    fieldnames = list(dict.fromkeys(key for row in rows for key in row))
 
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
         writer.writeheader()
-        for clip in session.clips:
-            row = _row(clip, portable)
+        for row in rows:
             # Flatten lists to semicolon-separated strings for CSV
             for key, value in row.items():
                 if isinstance(value, list):

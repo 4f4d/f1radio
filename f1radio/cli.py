@@ -35,24 +35,24 @@ def _cmd_download(args: argparse.Namespace) -> None:
             year=args.year,
             race=args.race,
             session=args.session,
-            verbose=True,
-            force_refresh=args.force,
+            verbose=False,
+            force_refresh=args.force, source=args.source, audio=True,
         )
-        print(f"\n✓ {session}")
+        print(f"\n✓ {_text(session)}")
         print(f"  {len(session.clips)} clips from {len(session.drivers)} drivers")
         if session.driver_counts:
             top = list(session.driver_counts.items())[:5]
             top_str = ", ".join(f"{d} ({n})" for d, n in top)
-            print(f"  Most active: {top_str}")
+            print(f"  Most active: {_text(top_str)}")
     except Exception as e:
-        print(f"✗ Error: {e}", file=sys.stderr)
+        print(f"✗ Error: {_text(e)}", file=sys.stderr)
         sys.exit(1)
 
 
 def _session(args, *, enrich=False):
     import f1radio
 
-    options = dict(audio=False, enrich=enrich, verbose=False, offline=args.offline,
+    options = dict(audio=False, enrich=enrich, verbose=False, offline=args.offline, source=args.source,
                    spoiler_free=getattr(args, "spoiler_free", False))
     if args.session_key is not None:
         return f1radio.load_by_key(args.session_key, **options)
@@ -62,16 +62,45 @@ def _session(args, *, enrich=False):
 def _cmd_coverage(args):
     import f1radio
 
-    results = f1radio.coverage(args.year, args.session, offline=args.offline,
+    results = f1radio.coverage(args.year, args.session, offline=args.offline, source=args.source,
                                force_refresh=args.force)
     if args.json:
         print(json.dumps(results))
         return
     for item in results:
         count = "?" if item["clips"] is None else str(item["clips"])
-        print(f"{item['session_key']}  {count:>3}  {item['status']:<18}  {item['race']}")
+        key = item["session_key"] or item.get("archive_key") or "-"
+        print(f"{_text(key)}  {count:>3}  {_text(item['status']):<18}  {_text(item['race'])}")
     if not results:
         print("No matching sessions in cache." if args.offline else "No matching sessions.")
+
+
+def _print_sources(report):
+    for name, data in report["providers"].items():
+        count = "?" if data["clips"] is None else str(data["clips"])
+        detail = f"  HTTP {data['http_status']}" if "http_status" in data else ""
+        if "mirrors_listed" in data:
+            detail += f"  {data['mirrors_listed']} mirrors listed"
+        print(f"  {name:<10}  {count:>3}  {data['status']}{detail}")
+    if report["conflicts"]:
+        print(f"  {len(report['conflicts'])} conflicting records. Inspect sources --json for details.")
+    if report.get("recap"):
+        print(f"  Official Radio Rewind compilation (external link)  {report['recap']}")
+
+
+def _cmd_sources(args):
+    import f1radio
+
+    report = f1radio.sources(args.year, args.race, args.session, offline=args.offline,
+                             force_refresh=args.force)
+    if args.json:
+        print(json.dumps(report, allow_nan=False))
+        return
+    print(f"{report['year']} {_text(report['race'])} ({_text(report['session_type'])})")
+    _print_sources(report)
+    count = "unknown" if report["clips"] is None else report["clips"]
+    print(f"  Combined    {count} clips, {report['shared']} shared, {report['status']}")
+    print("  Audio availability unchecked. Index entries only.")
 
 
 def _driver(value):
@@ -99,7 +128,10 @@ def _cmd_export(args):
     if suffix not in (".json", ".csv"):
         raise ValueError("Choose a .json or .csv output file")
     driver = _driver(args.driver)
-    session = _session(args, enrich=not args.basic).select(
+    source = _session(args, enrich=not args.basic)
+    if source.session_key is None and (args.event is not None or args.lap is not None):
+        raise ValueError("Lap and event filters require OpenF1 race context")
+    session = source.select(
         driver=driver, lap=args.lap, after=args.after, before=args.before, event=args.event,
     )
     export = session.export_json if suffix == ".json" else session.export_csv
@@ -111,17 +143,19 @@ def _cmd_info(args: argparse.Namespace) -> None:
     """Show session info (from cache if available)."""
     try:
         session = _session(args)
-        print(session)
+        print(_text(session))
+        if session.source_report:
+            _print_sources(session.source_report)
         print(f"  Clips: {len(session.clips)}")
-        print(f"  Drivers: {', '.join(session.drivers)}")
+        print(f"  Drivers: {_text(', '.join(session.drivers))}")
         if session.time_range:
             print(f"  Time range: {session.time_range[0]} → {session.time_range[1]}")
         if session.driver_counts:
             print("  Clip counts:")
             for driver, count in session.driver_counts.items():
-                print(f"    {driver}: {count}")
+                print(f"    {_text(driver)}: {count}")
     except Exception as e:
-        print(f"✗ Error: {e}", file=sys.stderr)
+        print(f"✗ Error: {_text(e)}", file=sys.stderr)
         sys.exit(1)
 
 
@@ -184,6 +218,17 @@ def _cmd_timeline(args):
     from f1radio.replay import RadioTimeline, _timestamp
 
     data = RadioTimeline.from_file(args.file)
+    if args.bookmarks:
+        print(f"{data.year} {_text(data.race)} ({_text(data.session_type)}) | "
+              f"{len(data.bookmarks)} lap bookmarks, unsynchronized")
+        if args.play is not None and not 1 <= args.play <= len(data.bookmarks):
+            raise ValueError("Choose a bookmark number starting at 1")
+        for index, item in enumerate(data.bookmarks, start=1):
+            status = "local audio" if item.audio_available else "note"
+            print(f"{index:>3}  Lap {item.lap}  {_text(item.driver)}  {status}  {_text(item.note)}")
+        if args.play is not None:
+            data.bookmarks[args.play - 1].play()
+        return
     clips = data.clips if args.at is None else data.visible_at(_timestamp(args.at))
     if args.play is not None and not 1 <= args.play <= len(clips):
         raise ValueError("Choose a visible clip number starting at 1")
@@ -197,12 +242,18 @@ def _cmd_timeline(args):
                       f"P{ctx.position}" if ctx.position is not None else None,
                       ctx.compound, ctx.gap_to_leader]
             label = "  ".join([f"{index:>3}", label] + [_text(x) for x in fields if x])
+            if clip.sources:
+                label += "  [" + ", ".join(clip.sources) + "]"
+        if clip.note:
+            label += "  " + _text(clip.note)
         print(label)
         if args.details:
             for event in ctx.events + ctx.overtakes + ctx.pit_stops:
                 print(f"      {_text(event)}")
     if args.play is not None:
         clips[args.play - 1].play()
+    if data.bookmarks and args.at is None:
+        print(f"{len(data.bookmarks)} separate lap bookmarks. Use --bookmarks to view them.")
 
 
 def _cmd_cache_list(args: argparse.Namespace) -> None:
@@ -218,7 +269,7 @@ def _cmd_cache_list(args: argparse.Namespace) -> None:
     print(f"Total size: {info['total_size_mb']} MB")
     print()
     for name, details in info["sessions"].items():
-        print(f"  {name}")
+        print(f"  {_text(name)}")
         print(f"    Size: {details['size_mb']} MB | MP3s: {details['mp3_count']}")
 
 
@@ -316,12 +367,27 @@ def main(argv: list[str] | None = None) -> None:
     group.add_argument("--offline", action="store_true", help="Only list cached sessions")
     group.add_argument("--force", action="store_true", help="Refresh radio indexes")
 
+    sources = subparsers.add_parser("sources", help="Compare historical radio indexes without audio")
+    sources.add_argument("year", type=int)
+    sources.add_argument("race")
+    sources.add_argument("session", nargs="?", default="R")
+    sources.add_argument("--json", action="store_true")
+    source_mode = sources.add_mutually_exclusive_group()
+    source_mode.add_argument("--offline", action="store_true", help="Inspect cached indexes only")
+    source_mode.add_argument("--force", action="store_true", help="Refresh both indexes")
+
+    for command in (dl_parser, info_parser, export_parser, coverage, moments, highlights):
+        command.add_argument("--source", choices=("openf1", "f1archive", "merged"),
+                             default="openf1", help="Radio index to use (default openf1)")
+
     timeline = subparsers.add_parser("timeline", help="Inspect a local radio JSON file offline")
     timeline.add_argument("file")
-    timeline.add_argument("--at", help="Only show clips through an ISO time with UTC offset")
+    scope = timeline.add_mutually_exclusive_group()
+    scope.add_argument("--bookmarks", action="store_true", help="List separate lap-only bookmarks")
+    scope.add_argument("--at", help="Only show clips through an ISO time with UTC offset")
 
     timeline.add_argument("--details", action="store_true", help="Show clip numbers and saved race context")
-    timeline.add_argument("--play", type=int, metavar="N", help="Play visible clip N from disk (1-based)")
+    timeline.add_argument("--play", type=int, metavar="N", help="Play visible clip or bookmark N (1-based)")
 
     # cache
     cache_parser = subparsers.add_parser(
@@ -336,10 +402,14 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.command in ("info", "export", "highlights", "moments"):
         if getattr(args, "file", None) is not None:
-            if args.year is not None or args.session_key is not None:
+            if args.year is not None or args.session_key is not None or args.source != "openf1":
                 parser.error("use --file on its own")
         elif args.session_key is None and (args.year is None or not args.race):
             parser.error("provide YEAR RACE [SESSION] or --session-key KEY")
+        if args.source == "f1archive" and args.session_key is not None:
+            parser.error("for F1Archive use YEAR RACE [SESSION] instead of an OpenF1 key")
+        if args.command == "highlights" and args.source == "f1archive":
+            parser.error("highlights require OpenF1 event data, use --source merged")
         if args.session_key is not None and args.session_key <= 0:
             parser.error("session key must be positive")
         if getattr(args, "lap", None) is not None and args.lap < 0:
@@ -357,8 +427,8 @@ def main(argv: list[str] | None = None) -> None:
         _cmd_download(args)
     elif args.command == "info":
         _cmd_info(args)
-    elif args.command in ("coverage", "export", "highlights", "moments"):
-        commands = {"coverage": _cmd_coverage, "export": _cmd_export,
+    elif args.command in ("coverage", "export", "highlights", "moments", "sources"):
+        commands = {"coverage": _cmd_coverage, "export": _cmd_export, "sources": _cmd_sources,
                     "highlights": _cmd_analysis, "moments": _cmd_analysis}
         try:
             commands[args.command](args)

@@ -12,6 +12,11 @@ This unofficial client accesses selected historical records from OpenF1
 (https://creativecommons.org/licenses/by-nc-sa/4.0/) and describes the
 service as intended for personal, educational and non-commercial use.
 
+Optional archive and merged modes use the public historical indexes from
+F1Archive (https://f1archive.org/docs). Its description of sources and
+media rights is at https://f1archive.org/about. Public access does not
+grant permission to redistribute recordings or timing data.
+
 The Apache 2.0 license covers the source code. It does not grant rights
 to Formula 1 data, branding, recordings or third-party media. No recordings
 are included. Use and share only material for which you have permission.
