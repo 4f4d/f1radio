@@ -19,6 +19,8 @@ from __future__ import annotations
 import argparse
 import sys
 
+from f1radio._version import __version__
+
 
 def _cmd_download(args: argparse.Namespace) -> None:
     """Download and cache a session."""
@@ -54,6 +56,7 @@ def _cmd_info(args: argparse.Namespace) -> None:
             race=args.race,
             session=args.session,
             verbose=False,
+            audio=False, enrich=False,
         )
         print(session)
         print(f"  Clips: {len(session.clips)}")
@@ -106,7 +109,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--version",
         action="version",
-        version="f1radio 1.0.0",
+        version=f"f1radio {__version__}",
     )
 
     subparsers = parser.add_subparsers(dest="command", help="Available commands")

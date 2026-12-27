@@ -1,0 +1,35 @@
+name: Publish verified release to PyPI
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing GitHub release tag (vX.Y.Z)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.repository == '4f4d/f1radio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Fetch release artifacts and verify SHA-256
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          VERSION="${TAG#v}"
+          WHEEL="f1radio-$VERSION-py3-none-any.whl"
+          SDIST="f1radio-$VERSION.tar.gz"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$WHEEL" -p "$SDIST" -p SHA256SUMS
+          sha256sum "$WHEEL" "$SDIST" | diff - SHA256SUMS
+          mkdir dist
+          mv "$WHEEL" "$SDIST" dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

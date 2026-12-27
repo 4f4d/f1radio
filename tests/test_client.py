@@ -6,7 +6,11 @@
 import pytest
 from unittest.mock import patch, MagicMock
 
-from f1radio.client import OpenF1Client, _RateLimiter, RequestStats, stats
+from f1radio.client import OpenF1Client, _RateLimiter, RequestStats, stats, valid_audio
+from f1radio.exceptions import APIError
+
+AUDIO_URL = "https://livetiming.formula1.com/static/2026/practice/TeamRadio/mock.mp3"
+FAKE_FRAMES = (bytes.fromhex("fffb9000") + bytes(413)) * 3
 
 
 class TestRateLimiter:
@@ -71,7 +75,7 @@ class TestOpenF1Client:
     def test_404_returns_empty(self, mock_session_cls):
         mock_response = MagicMock()
         mock_response.status_code = 404
-        mock_response.text = "Not found"
+        mock_response.text = '{"detail":"No results found."}'
         mock_response.headers = {}
         mock_response.content = b"Not found"
 
@@ -151,15 +155,17 @@ class TestOpenF1Client:
         client = OpenF1Client(max_retries=5)  # More retries than circuit breaker limit
         client._session = mock_session
 
-        result = client.get_drivers(session_key=9158)
-        # Should abort and return empty (not exhaust all 5 retries)
-        assert result == []
+        with patch("f1radio.client.time.sleep"), pytest.raises(APIError) as failure:
+            client.get_drivers(session_key=9158)
+        assert failure.value.status_code == 429
+        assert mock_session.get.call_count == 3
 
     @patch("f1radio.client.requests.Session")
     def test_download_file(self, mock_session_cls, tmp_path):
         mock_response = MagicMock()
         mock_response.status_code = 200
-        mock_response.iter_content.return_value = [b"fake mp3 data"]
+        mock_response.headers = {}
+        mock_response.iter_content.return_value = [FAKE_FRAMES]
 
         mock_session = MagicMock()
         mock_session.get.return_value = mock_response
@@ -169,8 +175,9 @@ class TestOpenF1Client:
         client._session = mock_session
 
         dest = str(tmp_path / "test.mp3")
-        result = client.download_file("https://example.com/test.mp3", dest)
+        result = client.download_file(AUDIO_URL, dest)
         assert result is True
+        assert valid_audio(dest)
 
     def test_context_manager(self):
         with OpenF1Client() as client:
@@ -180,3 +187,41 @@ class TestOpenF1Client:
         """Test that the global stats object is accessible."""
         assert hasattr(stats, "api_calls")
         assert hasattr(stats, "summary")
+
+
+@pytest.mark.parametrize("code", [401, 403, 404, 500, 503])
+def test_failed_endpoint_is_not_empty_data(code):
+    with OpenF1Client(max_retries=0) as client:
+        with patch.object(client._session, "get", return_value=MagicMock(
+            status_code=code, text="provider unavailable"
+        )), patch.object(client._rate_limiter, "wait"):
+            with pytest.raises(APIError) as failure:
+                client.get_team_radio(1)
+        assert failure.value.status_code == code
+
+
+@pytest.mark.parametrize("bad", [b"error", b"ID3", b"<html/>", FAKE_FRAMES[:-2], b""])
+def test_bad_refresh_preserves_playable_file(tmp_path, bad):
+    dest = tmp_path / "old.mp3"
+    dest.write_bytes(FAKE_FRAMES)
+    with OpenF1Client() as client:
+        resp = MagicMock(status_code=200, headers={})
+        resp.iter_content.return_value = [bad]
+        with patch.object(client._session, "get", return_value=resp):
+            assert not client.download_file(AUDIO_URL, str(dest))
+    assert dest.read_bytes() == FAKE_FRAMES
+    assert list(tmp_path.iterdir()) == [dest]
+
+
+def test_decline_non_provider_audio_without_network(tmp_path):
+    with OpenF1Client() as client, patch.object(client._session, "get") as get:
+        assert not client.download_file("https://example.org/file.mp3", str(tmp_path / "m.mp3"))
+        get.assert_not_called()
+
+
+def test_invalid_response_shape():
+    with OpenF1Client() as client, patch.object(client._session, "get") as get:
+        get.return_value.status_code = 200
+        get.return_value.json.return_value = {"detail": "upstream unavailable"}
+        with pytest.raises(APIError):
+            client.get_team_radio(555)

@@ -5,20 +5,16 @@ This product includes software developed by 4f4d.
 
 ---
 
-DATA LICENSE NOTICE
+DATA AND MEDIA NOTICE
 
-This package accesses Formula 1 data through the OpenF1 API
-(https://openf1.org), which is licensed under CC BY-NC-SA 4.0
-(https://creativecommons.org/licenses/by-nc-sa/4.0/).
+This unofficial client accesses selected historical records from OpenF1
+(https://openf1.org/). OpenF1 identifies CC BY-NC-SA 4.0 on its site
+(https://creativecommons.org/licenses/by-nc-sa/4.0/) and describes the
+service as intended for personal, educational and non-commercial use.
 
-The f1radio source code is licensed under Apache 2.0, but the
-data retrieved through this package is subject to OpenF1's license
-terms. Users are responsible for complying with these terms when
-using the data.
+The Apache 2.0 license covers the source code. It does not grant rights
+to Formula 1 data, branding, recordings or third-party media. No recordings
+are included. Use and share only material for which you have permission.
+See https://www.formula1.com/en/toolbar/guidelines.html for rights guidance.
 
-OpenF1 is an unofficial, community-operated project and is not
-associated with Formula One World Championship Limited or any of
-its subsidiaries.
-
-Team radio audio files are hosted on livetiming.formula1.com and
-are the property of Formula One Management.
+This project is unofficial and is not affiliated with the Formula 1 companies.

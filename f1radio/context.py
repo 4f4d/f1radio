@@ -12,13 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Context enrichment engine — nearest-timestamp matching for race context."""
+"""Context enrichment engine for OpenF1 records."""
 
 from __future__ import annotations
 
 import bisect
 import logging
-from datetime import datetime, timedelta, timezone
+import math
 from typing import Any, Dict, List, Optional, Tuple
 
 from f1radio.models import ClipContext
@@ -26,131 +26,112 @@ from f1radio.utils import _parse_iso_datetime
 
 logger = logging.getLogger("f1radio")
 
-# Time windows for nearby event matching
 EVENT_WINDOW_SECONDS = 10.0
 OVERTAKE_WINDOW_SECONDS = 15.0
 PIT_WINDOW_SECONDS = 15.0
 
+TimedRecord = Tuple[float, Dict]
 
-def _extract_timestamps(data: List[Dict], date_key: str = "date") -> List[Tuple[float, Dict]]:
-    """Extract and sort (timestamp, record) pairs from API data.
 
-    Args:
-        data: List of dicts from OpenF1 API.
-        date_key: Key containing the datetime string.
+def _record_timestamp(record: Dict, date_key: str = "date") -> Optional[float]:
+    """Parse a provider timestamp, ignoring incomplete or malformed records."""
+    value = record.get(date_key)
+    if not value:
+        return None
+    try:
+        return _parse_iso_datetime(str(value)).timestamp()
+    except (ValueError, TypeError, OverflowError):
+        return None
 
-    Returns:
-        Sorted list of (unix_timestamp, record) tuples.
-    """
+
+def _extract_timestamps(data: List[Dict], date_key: str = "date") -> List[TimedRecord]:
+    """Return valid records ordered by their UTC timestamp."""
     result = []
     for record in data:
-        date_str = record.get(date_key)
-        if not date_str:
-            continue
-        try:
-            dt = _parse_iso_datetime(str(date_str))
-            result.append((dt.timestamp(), record))
-        except (ValueError, TypeError):
-            continue
-    result.sort(key=lambda x: x[0])
+        timestamp = _record_timestamp(record, date_key)
+        if timestamp is not None:
+            result.append((timestamp, record))
+    result.sort(key=lambda item: item[0])
     return result
 
 
+def _times(records: List[TimedRecord]) -> List[float]:
+    return [timestamp for timestamp, _ in records]
+
+
 def _find_nearest(
-    sorted_timestamps: List[Tuple[float, Dict]],
+    sorted_timestamps: List[TimedRecord],
     target_ts: float,
     max_delta: Optional[float] = None,
 ) -> Optional[Dict]:
-    """Find the record with the nearest timestamp to the target.
-
-    Uses binary search (bisect) for O(log n) lookup.
-
-    Args:
-        sorted_timestamps: Sorted list of (timestamp, record) pairs.
-        target_ts: Target Unix timestamp.
-        max_delta: Maximum allowed time difference in seconds. None = no limit.
-
-    Returns:
-        Nearest record dict, or None if no match within max_delta.
-    """
+    """Find the nearest record to a timestamp."""
     if not sorted_timestamps:
         return None
-
-    timestamps = [t[0] for t in sorted_timestamps]
+    timestamps = _times(sorted_timestamps)
     idx = bisect.bisect_left(timestamps, target_ts)
-
-    # Check the two candidates (idx-1 and idx)
-    best = None
-    best_delta = float("inf")
-
-    for candidate_idx in [idx - 1, idx]:
-        if 0 <= candidate_idx < len(sorted_timestamps):
-            delta = abs(sorted_timestamps[candidate_idx][0] - target_ts)
-            if delta < best_delta:
-                best_delta = delta
-                best = sorted_timestamps[candidate_idx][1]
-
-    if max_delta is not None and best_delta > max_delta:
+    candidates = [
+        sorted_timestamps[i]
+        for i in (idx - 1, idx)
+        if 0 <= i < len(sorted_timestamps)
+    ]
+    timestamp, record = min(candidates, key=lambda item: abs(item[0] - target_ts))
+    if max_delta is not None and abs(timestamp - target_ts) > max_delta:
         return None
+    return record
 
-    return best
+
+def _find_latest(
+    sorted_timestamps: List[TimedRecord],
+    target_ts: float,
+    max_age: Optional[float] = None,
+) -> Optional[Dict]:
+    """Find the newest record at or before a timestamp."""
+    if not sorted_timestamps:
+        return None
+    timestamps = _times(sorted_timestamps)
+    idx = bisect.bisect_right(timestamps, target_ts) - 1
+    if idx < 0:
+        return None
+    timestamp, record = sorted_timestamps[idx]
+    if max_age is not None and target_ts - timestamp > max_age:
+        return None
+    return record
 
 
 def _find_nearby(
-    sorted_timestamps: List[Tuple[float, Dict]],
+    sorted_timestamps: List[TimedRecord],
     target_ts: float,
     window_seconds: float,
+    spoiler_free: bool = False,
 ) -> List[Dict]:
-    """Find all records within a time window of the target.
-
-    Args:
-        sorted_timestamps: Sorted list of (timestamp, record) pairs.
-        target_ts: Target Unix timestamp.
-        window_seconds: Time window in seconds (±).
-
-    Returns:
-        List of records within the window.
-    """
+    """Find events close to a timestamp, optionally hiding future events."""
     if not sorted_timestamps:
         return []
-
-    timestamps = [t[0] for t in sorted_timestamps]
+    timestamps = _times(sorted_timestamps)
     low = bisect.bisect_left(timestamps, target_ts - window_seconds)
-    high = bisect.bisect_right(timestamps, target_ts + window_seconds)
-
+    high_ts = target_ts if spoiler_free else target_ts + window_seconds
+    high = bisect.bisect_right(timestamps, high_ts)
     return [sorted_timestamps[i][1] for i in range(low, high)]
 
 
-def _find_nearest_for_driver(
-    sorted_timestamps: List[Tuple[float, Dict]],
-    target_ts: float,
-    driver_number: int,
-    max_delta: float = 120.0,
-) -> Optional[Dict]:
-    """Find the nearest record for a specific driver.
-
-    Args:
-        sorted_timestamps: Sorted list of (timestamp, record) pairs.
-        target_ts: Target Unix timestamp.
-        driver_number: Driver number to filter by.
-        max_delta: Maximum time difference in seconds.
-
-    Returns:
-        Nearest matching record, or None.
-    """
-    driver_data = [
-        (ts, rec) for ts, rec in sorted_timestamps
-        if rec.get("driver_number") == driver_number
-    ]
-    return _find_nearest(driver_data, target_ts, max_delta)
+def _number(value: Any) -> Optional[float]:
+    """Convert finite numeric provider values without exposing NaN."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return result if math.isfinite(result) else None
 
 
 class ContextEnricher:
-    """Enriches team radio clips with contextual race data.
+    """Enrich radio timestamps with race state from OpenF1.
 
-    Takes pre-fetched context data from multiple OpenF1 endpoints and
-    uses nearest-timestamp matching to find what was happening at the
-    exact moment of each radio clip.
+    Race state is selected from records at or before the recording timestamp.
+    Lap membership uses the interval beginning at date_start and ending at
+    duration or the next lap start. Missing or ambiguous data remains unset.
+    Set spoiler_free to omit nearby events recorded after the clip.
     """
 
     def __init__(
@@ -163,224 +144,242 @@ class ContextEnricher:
         overtake_data: List[Dict],
         pit_data: List[Dict],
         drivers_data: List[Dict],
+        spoiler_free: bool = False,
     ):
-        """Initialize with pre-fetched context data.
-
-        All data should be raw lists of dicts from the OpenF1 API.
-        """
-        self._position = _extract_timestamps(position_data)
-        self._intervals = _extract_timestamps(interval_data)
+        self._position_by_driver = self._driver_index(position_data)
+        self._interval_by_driver = self._driver_index(interval_data)
         self._race_control = _extract_timestamps(race_control_data)
         self._overtakes = _extract_timestamps(overtake_data)
         self._pit = _extract_timestamps(pit_data)
-        self._laps = _extract_timestamps(lap_data)
-        self._drivers = drivers_data
-
-        # Stints don't have per-record timestamps — index by driver + stint
+        self._laps_by_driver = self._lap_index(lap_data)
+        self._completed_by_driver = self._completed_lap_index(self._laps_by_driver)
         self._stint_index = self._build_stint_index(stint_data)
+        self._drivers = drivers_data
+        self._spoiler_free = spoiler_free
 
-        # Pre-compute best lap times per driver
-        self._best_laps = self._build_best_laps(lap_data)
+    @staticmethod
+    def _driver_index(data: List[Dict]) -> Dict[Any, List[TimedRecord]]:
+        by_driver: Dict[Any, List[TimedRecord]] = {}
+        for timestamp, record in _extract_timestamps(data):
+            driver_number = record.get("driver_number")
+            if driver_number is not None:
+                by_driver.setdefault(driver_number, []).append((timestamp, record))
+        return by_driver
 
-    def _build_stint_index(
-        self, stint_data: List[Dict]
-    ) -> Dict[int, List[Dict]]:
-        """Build a driver → stints index.
+    @staticmethod
+    def _completed_lap_index(laps_by_driver: Dict[Any, List[Dict]]) -> Dict[Any, List[Dict]]:
+        completed: Dict[Any, List[Dict]] = {}
+        for driver_number, laps in laps_by_driver.items():
+            records = [
+                lap for lap in laps
+                if lap.get("_end_ts") is not None
+                and (_number(lap.get("lap_duration")) or 0) > 0
+            ]
+            records.sort(key=lambda lap: lap["_end_ts"])
+            completed[driver_number] = records
+        return completed
 
-        Returns dict mapping driver_number → sorted list of stint dicts.
-        """
-        index: Dict[int, List[Dict]] = {}
+    @staticmethod
+    def _lap_index(lap_data: List[Dict]) -> Dict[Any, List[Dict]]:
+        by_driver: Dict[Any, List[Dict]] = {}
+        for record in lap_data:
+            driver_number = record.get("driver_number")
+            start = _record_timestamp(record, "date_start")
+            lap_number = _number(record.get("lap_number"))
+            if driver_number is None or start is None or lap_number is None:
+                continue
+            lap = dict(record)
+            lap["_start_ts"] = start
+            lap["_lap_number"] = int(lap_number)
+            duration = _number(record.get("lap_duration"))
+            lap["_end_ts"] = (
+                start + duration if duration is not None and duration > 0 else None
+            )
+            by_driver.setdefault(driver_number, []).append(lap)
+
+        for laps in by_driver.values():
+            laps.sort(key=lambda lap: (lap["_start_ts"], lap["_lap_number"]))
+            for index, lap in enumerate(laps):
+                if index + 1 < len(laps):
+                    next_start = laps[index + 1]["_start_ts"]
+                    if next_start > lap["_start_ts"]:
+                        # Prefer the next observed boundary if durations overlap
+                        # slightly due to provider rounding or timing precision.
+                        if lap["_end_ts"] is None:
+                            lap["_end_ts"] = next_start
+                        else:
+                            lap["_end_ts"] = min(lap["_end_ts"], next_start)
+        return by_driver
+
+    @staticmethod
+    def _build_stint_index(stint_data: List[Dict]) -> Dict[Any, List[Dict]]:
+        by_driver: Dict[Any, List[Dict]] = {}
         for stint in stint_data:
-            dn = stint.get("driver_number")
-            if dn is not None:
-                index.setdefault(dn, []).append(stint)
-        # Sort by stint_number
-        for dn in index:
-            index[dn].sort(key=lambda s: s.get("stint_number", 0))
-        return index
+            driver_number = stint.get("driver_number")
+            lap_start = _number(stint.get("lap_start"))
+            if driver_number is None or lap_start is None:
+                continue
+            by_driver.setdefault(driver_number, []).append(stint)
+        for stints in by_driver.values():
+            stints.sort(key=lambda stint: (
+                _number(stint.get("lap_start")) or 0,
+                _number(stint.get("stint_number")) or 0,
+            ))
+        return by_driver
 
-    def _build_best_laps(self, lap_data: List[Dict]) -> Dict[int, float]:
-        """Build dict of driver_number → best lap duration (seconds)."""
-        best: Dict[int, float] = {}
-        for lap in lap_data:
-            dn = lap.get("driver_number")
-            duration = lap.get("lap_duration")
-            if dn is not None and duration is not None:
-                try:
-                    dur = float(duration)
-                    if dn not in best or dur < best[dn]:
-                        best[dn] = dur
-                except (ValueError, TypeError):
-                    pass
-        return best
+    @staticmethod
+    def _lap_at(laps: List[Dict], target_ts: float) -> Optional[Dict]:
+        if not laps:
+            return None
+        starts = [lap["_start_ts"] for lap in laps]
+        index = bisect.bisect_right(starts, target_ts) - 1
+        if index < 0:
+            return None
+        lap = laps[index]
+        end = lap.get("_end_ts")
+        if end is None or target_ts >= end:
+            return None
+        if index + 1 < len(laps) and laps[index + 1]["_start_ts"] < end:
+            return None
+        return lap
 
     def _get_stint_at_lap(
         self, driver_number: int, lap_number: Optional[int]
     ) -> Optional[Dict]:
-        """Find the stint for a driver at a given lap."""
-        stints = self._stint_index.get(driver_number, [])
-        if not stints or lap_number is None:
-            return stints[-1] if stints else None
-
-        for stint in reversed(stints):
-            lap_start = stint.get("lap_start", 0)
-            lap_end = stint.get("lap_end")
-            if lap_end is not None:
-                if lap_start <= lap_number <= lap_end:
-                    return stint
-            else:
-                # Last stint — no end lap
-                if lap_number >= lap_start:
-                    return stint
-        return stints[-1] if stints else None
-
-    def _format_lap_time(self, seconds: Optional[float]) -> Optional[str]:
-        """Format lap time in seconds to M:SS.mmm format."""
-        if seconds is None:
+        if lap_number is None:
             return None
-        try:
-            s = float(seconds)
-            minutes = int(s) // 60
-            remainder = s - (minutes * 60)
-            return f"{minutes}:{remainder:06.3f}"
-        except (ValueError, TypeError):
-            return None
+        matches = []
+        for stint in self._stint_index.get(driver_number, []):
+            lap_start = _number(stint.get("lap_start"))
+            lap_end = _number(stint.get("lap_end"))
+            if lap_start is None:
+                continue
+            if lap_start <= lap_number and (
+                lap_end is None or lap_number <= lap_end
+            ):
+                matches.append(stint)
+        return matches[0] if len(matches) == 1 else None
 
-    def _format_gap(self, gap_value: Any) -> Optional[str]:
-        """Format a gap/interval value to a readable string."""
-        if gap_value is None:
+    @staticmethod
+    def _format_lap_time(seconds: Optional[float]) -> Optional[str]:
+        seconds = _number(seconds)
+        if seconds is None or seconds <= 0:
             return None
-        if isinstance(gap_value, (int, float)):
-            if gap_value == 0:
-                return "Leader"
-            return f"+{gap_value:.3f}s"
-        return str(gap_value)
+        minutes = int(seconds) // 60
+        remainder = seconds - minutes * 60
+        return f"{minutes}:{remainder:06.3f}"
 
-    def _format_event(self, event: Dict) -> str:
-        """Format a race control event to a readable string."""
+    @staticmethod
+    def _format_gap(gap_value: Any) -> Optional[str]:
+        numeric = _number(gap_value)
+        if numeric is not None:
+            return "Leader" if numeric == 0 else f"+{numeric:.3f}s"
+        if isinstance(gap_value, str) and gap_value.strip():
+            return gap_value.strip()
+        return None
+
+    @staticmethod
+    def _format_event(event: Dict) -> str:
         parts = []
-        flag = event.get("flag", "")
-        if flag:
-            parts.append(flag)
-        category = event.get("category", "")
-        if category and category not in parts:
-            parts.append(category)
-        message = event.get("message", "")
-        if message:
-            parts.append(message)
-        scope = event.get("scope", "")
-        sector = event.get("sector")
-        if scope == "Sector" and sector:
-            parts.append(f"Sector {sector}")
+        for value in (event.get("flag"), event.get("category"), event.get("message")):
+            if value is not None and str(value).strip() and str(value) not in parts:
+                parts.append(str(value).strip())
+        if event.get("scope") == "Sector" and event.get("sector") is not None:
+            parts.append(f"Sector {event['sector']}")
         return " — ".join(parts) if parts else "Unknown event"
 
     def _format_overtake(self, overtake: Dict) -> str:
-        """Format an overtake event to a readable string."""
         overtaking = overtake.get("overtaking_driver_number", "?")
         overtaken = overtake.get("overtaken_driver_number", "?")
-        position = overtake.get("position")
-
-        # Try to resolve driver names
-        ot_code = self._resolve_driver_code(overtaking)
-        od_code = self._resolve_driver_code(overtaken)
-
-        result = f"{ot_code} overtook {od_code}"
-        if position:
-            result += f" for P{position}"
+        position = _number(overtake.get("position"))
+        result = (
+            f"{self._resolve_driver_code(overtaking)} overtook "
+            f"{self._resolve_driver_code(overtaken)}"
+        )
+        if position is not None and position > 0:
+            result += f" for P{int(position)}"
         return result
 
     def _resolve_driver_code(self, driver_number: Any) -> str:
-        """Resolve a driver number to a 3-letter code."""
-        if isinstance(driver_number, str):
-            return driver_number
-        for d in self._drivers:
-            if d.get("driver_number") == driver_number:
-                return d.get("name_acronym", str(driver_number))
+        for driver in self._drivers:
+            if driver.get("driver_number") == driver_number:
+                return str(driver.get("name_acronym") or driver_number)
         return str(driver_number)
 
     def _format_pit(self, pit: Dict) -> str:
-        """Format a pit stop event to a readable string."""
-        dn = pit.get("driver_number", "?")
-        code = self._resolve_driver_code(dn)
-        duration = pit.get("pit_duration")
-        if duration:
-            return f"PIT — {code} ({float(duration):.1f}s)"
-        return f"PIT — {code}"
+        driver_number = pit.get("driver_number", "?")
+        duration = _number(pit.get("pit_duration"))
+        if duration is not None and duration > 0:
+            return f"PIT — {self._resolve_driver_code(driver_number)} ({duration:.1f}s)"
+        return f"PIT — {self._resolve_driver_code(driver_number)}"
 
     def enrich(self, clip_date: str, driver_number: int) -> ClipContext:
-        """Enrich a single clip with contextual race data.
-
-        Args:
-            clip_date: ISO 8601 datetime string of the clip.
-            driver_number: Driver number.
-
-        Returns:
-            ClipContext with all available context data.
-        """
+        """Return race context at an absolute UTC radio timestamp."""
         try:
-            dt = _parse_iso_datetime(clip_date)
-            target_ts = dt.timestamp()
-        except (ValueError, TypeError):
-            logger.warning(f"Cannot parse clip date: {clip_date}")
+            target_ts = _parse_iso_datetime(clip_date).timestamp()
+        except (ValueError, TypeError, OverflowError):
+            logger.warning("Cannot parse clip date: %s", clip_date)
             return ClipContext()
 
         ctx = ClipContext()
-
-        # --- Position ---
-        pos_record = _find_nearest_for_driver(
-            self._position, target_ts, driver_number, max_delta=120.0
+        # Position records are change events, not a fixed-rate sample. Keep the
+        # last observed position until the provider reports a new one.
+        position = _find_latest(
+            self._position_by_driver.get(driver_number, []), target_ts
         )
-        if pos_record:
-            ctx.position = pos_record.get("position")
+        if position:
+            ctx.position = position.get("position")
 
-        # --- Intervals (gap to leader + interval ahead) ---
-        int_record = _find_nearest_for_driver(
-            self._intervals, target_ts, driver_number, max_delta=120.0
+        interval = _find_latest(
+            self._interval_by_driver.get(driver_number, []), target_ts, max_age=120.0
         )
-        if int_record:
-            ctx.gap_to_leader = self._format_gap(int_record.get("gap_to_leader"))
-            ctx.interval_ahead = self._format_gap(int_record.get("interval"))
+        if interval:
+            ctx.gap_to_leader = self._format_gap(interval.get("gap_to_leader"))
+            ctx.interval_ahead = self._format_gap(interval.get("interval"))
 
-        # --- Lap data ---
-        lap_record = _find_nearest_for_driver(
-            self._laps, target_ts, driver_number, max_delta=120.0
+        laps = self._laps_by_driver.get(driver_number, [])
+        current_lap = self._lap_at(laps, target_ts)
+        completed_all = self._completed_by_driver.get(driver_number, [])
+        completed_ends = [lap["_end_ts"] for lap in completed_all]
+        completed = completed_all[:bisect.bisect_right(completed_ends, target_ts)]
+        if current_lap is not None:
+            ctx.lap_number = current_lap["_lap_number"]
+
+        if completed:
+            previous = completed[-1]
+            ctx.last_lap_time = self._format_lap_time(previous.get("lap_duration"))
+            valid_times = []
+            for lap in completed:
+                duration = _number(lap.get("lap_duration"))
+                if duration is not None and duration > 0 and lap.get("is_pit_out_lap") is not True:
+                    valid_times.append(duration)
+            if valid_times:
+                ctx.best_lap_time = self._format_lap_time(min(valid_times))
+
+        stint = self._get_stint_at_lap(
+            driver_number,
+            current_lap["_lap_number"] if current_lap is not None else None,
         )
-        if lap_record:
-            ctx.lap_number = lap_record.get("lap_number")
-            ctx.last_lap_time = self._format_lap_time(lap_record.get("lap_duration"))
+        if stint is not None:
+            ctx.compound = stint.get("compound") or None
+            stint_number = _number(stint.get("stint_number"))
+            if stint_number is not None:
+                ctx.stint_number = int(stint_number)
+            age_start = _number(stint.get("tyre_age_at_start"))
+            lap_start = _number(stint.get("lap_start"))
+            if age_start is not None and lap_start is not None and current_lap is not None:
+                ctx.tyre_age = int(age_start + current_lap["_lap_number"] - lap_start)
 
-        # --- Best lap ---
-        best_dur = self._best_laps.get(driver_number)
-        ctx.best_lap_time = self._format_lap_time(best_dur)
-
-        # --- Stint / tyre info ---
-        stint = self._get_stint_at_lap(driver_number, ctx.lap_number)
-        if stint:
-            ctx.compound = stint.get("compound")
-            ctx.stint_number = stint.get("stint_number")
-            tyre_age_start = stint.get("tyre_age_at_n_laps", 0)
-            lap_start = stint.get("lap_start", 0)
-            if ctx.lap_number is not None:
-                ctx.tyre_age = tyre_age_start + max(0, ctx.lap_number - lap_start)
-            else:
-                ctx.tyre_age = tyre_age_start
-
-        # --- Nearby race control events ---
-        nearby_events = _find_nearby(
-            self._race_control, target_ts, EVENT_WINDOW_SECONDS
+        events = _find_nearby(
+            self._race_control, target_ts, EVENT_WINDOW_SECONDS, self._spoiler_free
         )
-        ctx.events = [self._format_event(e) for e in nearby_events]
-
-        # --- Nearby overtakes ---
-        nearby_overtakes = _find_nearby(
-            self._overtakes, target_ts, OVERTAKE_WINDOW_SECONDS
+        ctx.events = [self._format_event(event) for event in events]
+        overtakes = _find_nearby(
+            self._overtakes, target_ts, OVERTAKE_WINDOW_SECONDS, self._spoiler_free
         )
-        ctx.overtakes = [self._format_overtake(o) for o in nearby_overtakes]
-
-        # --- Nearby pit stops ---
-        nearby_pits = _find_nearby(
-            self._pit, target_ts, PIT_WINDOW_SECONDS
+        ctx.overtakes = [self._format_overtake(event) for event in overtakes]
+        pits = _find_nearby(
+            self._pit, target_ts, PIT_WINDOW_SECONDS, self._spoiler_free
         )
-        ctx.pit_stops = [self._format_pit(p) for p in nearby_pits]
-
+        ctx.pit_stops = [self._format_pit(event) for event in pits]
         return ctx

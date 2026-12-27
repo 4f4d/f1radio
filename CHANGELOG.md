@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.4] - 2026-12-27
+
+- Resolve each exact session, including Sprint weekends and cancelled meetings.
+- Align lap, tyre, timing and position context with provider fields and the clip timestamp.
+- Protect unrelated files with an owned per-user cache. Old caches remain untouched. Reject incomplete clear selectors.
+- Distinguish unavailable radio from failed requests. Retry empty results after five minutes.
+- Validate audio transfers, preserve valid files on failure and avoid duplicate names.
+- Add offline reads, metadata-only inspection and spoiler controls. Report consistent versions.
+
+## [1.0.3] - 2026-03-21
+
+- Corrected project links in the PyPI description.
+
+## [1.0.2] - 2026-03-21
+
+- Switched the optional audio backend to playsound3.
+
 ## [1.0.1] - 2026-03-21
 
 ### Improved

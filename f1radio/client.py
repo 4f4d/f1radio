@@ -17,6 +17,11 @@
 from __future__ import annotations
 
 import logging
+import os
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+from email.utils import parsedate_to_datetime
 import time
 import threading
 from dataclasses import dataclass, field
@@ -25,6 +30,8 @@ from typing import Any, Dict, List, Optional
 import requests
 
 from f1radio.exceptions import APIError
+from f1radio._version import __version__
+from f1radio.audio import valid_audio, MAX_AUDIO_BYTES
 
 logger = logging.getLogger("f1radio")
 
@@ -136,6 +143,19 @@ _global_rate_limiter = _RateLimiter()
 stats = RequestStats()
 
 
+def _retry_delay(value, default):
+    if not value:
+        return default
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            seconds = parsedate_to_datetime(value).timestamp() - time.time()
+        except (ValueError, TypeError, OverflowError):
+            return default
+    return max(0, seconds) if seconds == seconds else default
+
+
 class OpenF1Client:
     """HTTP client for the OpenF1 API.
 
@@ -147,11 +167,11 @@ class OpenF1Client:
     def __init__(self, max_retries: int = 3, timeout: int = 30):
         self._session = requests.Session()
         self._session.headers.update({
-            "User-Agent": "f1radio/1.0.0 (https://github.com/4f4d/f1radio)",
+            "User-Agent": f"f1radio/{__version__} (https://github.com/4f4d/f1radio)",
             "Accept": "application/json",
         })
         self._rate_limiter = _global_rate_limiter
-        self._max_retries = max_retries
+        self._max_retries = max(0, max_retries)
         self._timeout = timeout
         self._etag_cache: Dict[str, tuple] = {}
 
@@ -164,102 +184,61 @@ class OpenF1Client:
         cache_key = f"{url}?{sorted(params.items()) if params else ''}"
         logger.debug(f"GET {endpoint} {params or ''}")
 
-        last_error = None
         consecutive_429 = 0
-
         for attempt in range(self._max_retries + 1):
             self._rate_limiter.wait()
             stats.log_api_call()
-
+            headers = {}
+            if cache_key in self._etag_cache:
+                etag, modified, _ = self._etag_cache[cache_key]
+                if etag:
+                    headers["If-None-Match"] = etag
+                if modified:
+                    headers["If-Modified-Since"] = modified
+            retry = True
+            delay = 2 ** attempt
             try:
-                headers = {}
-                if cache_key in self._etag_cache:
-                    etag, last_modified, _ = self._etag_cache[cache_key]
-                    if etag:
-                        headers["If-None-Match"] = etag
-                    if last_modified:
-                        headers["If-Modified-Since"] = last_modified
-
-                resp = self._session.get(
-                    url, params=params, timeout=self._timeout, headers=headers
-                )
-
-                logger.debug(f"{resp.status_code} {endpoint} ({len(resp.content)}B)")
-
-                if resp.status_code == 304 and cache_key in self._etag_cache:
+                resp = self._session.get(url, params=params, timeout=self._timeout,
+                                         headers=headers, allow_redirects=False)
+            except requests.exceptions.RequestException as exc:
+                error = APIError(408 if isinstance(exc, requests.Timeout) else 0, str(exc))
+                consecutive_429 = 0
+            else:
+                code = resp.status_code
+                if code == 304 and cache_key in self._etag_cache:
                     stats.log_cache_hit()
                     return self._etag_cache[cache_key][2]
-
-                if resp.status_code == 200:
-                    data = resp.json()
-                    if not isinstance(data, list):
-                        data = [data] if data else []
-
-                    etag = resp.headers.get("ETag")
-                    last_mod = resp.headers.get("Last-Modified")
-                    if etag or last_mod:
-                        self._etag_cache[cache_key] = (etag, last_mod, data)
-
-                    return data
-
-                if resp.status_code == 404:
-                    return []
-
-                if resp.status_code == 429:
-                    consecutive_429 += 1
-                    stats.log_rate_limited()
-
-                    if consecutive_429 >= MAX_CONSECUTIVE_429:
-                        logger.error(
-                            f"circuit breaker tripped: {MAX_CONSECUTIVE_429} "
-                            f"consecutive 429s on {endpoint}, aborting"
-                        )
-                        stats.log_error()
-                        return []
-
-                    # use the server's Retry-After if available
-                    retry_after = resp.headers.get("Retry-After")
+                if code == 200:
                     try:
-                        wait = float(retry_after) if retry_after else 2 ** (attempt + 2)
-                    except ValueError:
-                        wait = 2 ** (attempt + 2)
-
-                    logger.warning(f"429 on {endpoint}, waiting {wait}s ({consecutive_429}/{MAX_CONSECUTIVE_429})")
-                    stats.log_retry()
-                    time.sleep(wait)
-                    continue
-
-                if resp.status_code >= 500:
-                    wait = 2 ** attempt
-                    logger.warning(f"server error {resp.status_code} on {endpoint}, retry in {wait}s")
-                    stats.log_retry()
-                    time.sleep(wait)
-                    last_error = APIError(resp.status_code, resp.text[:200])
-                    continue
-
-                # other 4xx — log and bail
-                logger.warning(f"API {resp.status_code} on {endpoint}: {resp.text[:200]}")
+                        data = resp.json()
+                    except ValueError as exc:
+                        stats.log_error()
+                        raise APIError(200, f"Invalid JSON from {endpoint}") from exc
+                    if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
+                        stats.log_error()
+                        raise APIError(200, f"Invalid response from {endpoint}")
+                    etag, modified = resp.headers.get("ETag"), resp.headers.get("Last-Modified")
+                    if etag or modified:
+                        self._etag_cache[cache_key] = (etag, modified, data)
+                    return data
+                if code == 404 and "no results found" in resp.text.lower():
+                    return []
+                error = APIError(code, f"{endpoint}: {resp.text[:180]}")
+                if code == 429:
+                    stats.log_rate_limited()
+                    consecutive_429 += 1
+                    delay = _retry_delay(resp.headers.get("Retry-After"), 4 * delay)
+                    retry = consecutive_429 < MAX_CONSECUTIVE_429 and delay <= 60
+                    if not retry or attempt == self._max_retries:
+                        error = APIError(429, f"{endpoint} throttled. Retry after {delay:g} seconds")
+                else:
+                    consecutive_429 = 0
+                    retry = code >= 500 or code == 408
+            if not retry or attempt >= self._max_retries:
                 stats.log_error()
-                return []
-
-            except requests.exceptions.Timeout:
-                wait = 2 ** attempt
-                logger.warning(f"timeout on {endpoint}, retry {attempt + 1}/{self._max_retries}")
-                stats.log_retry()
-                time.sleep(wait)
-                last_error = APIError(408, "timeout")
-
-            except requests.exceptions.ConnectionError as e:
-                wait = 2 ** attempt
-                logger.warning(f"connection error on {endpoint}: {e}")
-                stats.log_retry()
-                time.sleep(wait)
-                last_error = APIError(0, str(e))
-
-        if last_error:
-            logger.error(f"gave up on {endpoint} after {self._max_retries} retries: {last_error}")
-            stats.log_error()
-        return []
+                raise error
+            stats.log_retry()
+            time.sleep(delay)
 
     # -- endpoints --
 
@@ -304,26 +283,49 @@ class OpenF1Client:
         })
 
     def download_file(self, url: str, dest_path: str) -> bool:
-        """Download a file from F1's CDN (not the API — no rate limit needed)."""
-        time.sleep(0.1)  # slight throttle to be nice to the CDN
-        logger.debug(f"downloading {url}")
+        """Save a public recording atomically. Never follow redirects or send logins."""
+        dest = Path(dest_path)
+        tmp = None
         try:
-            resp = self._session.get(url, timeout=self._timeout, stream=True)
-            if resp.status_code == 200:
-                total = 0
-                with open(dest_path, "wb") as f:
+            parsed = urlsplit(url)
+            if (parsed.scheme != "https" or parsed.netloc != "livetiming.formula1.com"
+                    or not parsed.path.startswith("/static/") or "/TeamRadio/" not in parsed.path
+                    or not parsed.path.lower().endswith(".mp3") or ".." in parsed.path
+                    or parsed.query or parsed.fragment):
+                raise ValueError("Unsupported recording URL")
+            time.sleep(0.1)
+            resp = self._session.get(url, timeout=self._timeout, stream=True,
+                                     allow_redirects=False, headers={"Accept": "audio/mpeg"},
+                                     auth=lambda request: request)
+            try:
+                if resp.status_code != 200:
+                    raise ValueError(f"Recording HTTP {resp.status_code}")
+                expected = int(resp.headers.get("Content-Length", "0"))
+                if expected > MAX_AUDIO_BYTES:
+                    raise ValueError("Recording too large")
+                with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as out:
+                    tmp = Path(out.name)
+                    total = 0
                     for chunk in resp.iter_content(chunk_size=8192):
-                        f.write(chunk)
                         total += len(chunk)
+                        if total > MAX_AUDIO_BYTES:
+                            raise ValueError("Recording too large")
+                        out.write(chunk)
+                if (expected and total != expected) or not valid_audio(tmp):
+                    raise ValueError("Incomplete or invalid recording")
+                os.replace(tmp, dest)
+                tmp = None
                 stats.log_download(total)
                 return True
-            logger.warning(f"download failed {url}: HTTP {resp.status_code}")
+            finally:
+                resp.close()
+        except (requests.exceptions.RequestException, OSError, ValueError) as exc:
+            logger.warning("Audio unavailable: %s", exc)
             stats.log_error()
             return False
-        except (requests.exceptions.RequestException, IOError) as e:
-            logger.warning(f"download failed {url}: {e}")
-            stats.log_error()
-            return False
+        finally:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
 
     def close(self):
         self._session.close()

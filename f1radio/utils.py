@@ -191,27 +191,18 @@ def _parse_iso_datetime(dt_str: str) -> datetime:
     Returns:
         timezone-aware datetime object.
     """
-    # Handle the OpenF1 format: "2023-09-15T10:12:05.878000+00:00"
-    dt_str = dt_str.strip()
-    try:
-        return datetime.fromisoformat(dt_str)
-    except ValueError:
-        pass
-
-    # Try stripping microseconds
-    try:
-        # Remove fractional seconds for simpler parsing
-        clean = re.sub(r"\.\d+", "", dt_str)
-        return datetime.fromisoformat(clean)
-    except ValueError:
-        pass
-
-    # Last resort: treat as UTC
-    try:
-        dt = datetime.strptime(dt_str[:19], "%Y-%m-%dT%H:%M:%S")
-        return dt.replace(tzinfo=timezone.utc)
-    except ValueError:
-        raise ValueError(f"Cannot parse datetime: '{dt_str}'")
+    if not isinstance(dt_str, str):
+        raise ValueError(f"Cannot parse datetime: {dt_str!r}")
+    text = dt_str.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    # Python 3.9 requires either three or six digits after the decimal.
+    text = re.sub(r"(?<=\d{2}:\d{2}:\d{2})\.(\d+)",
+                  lambda m: "." + m[1].ljust(6, "0")[:6], text)
+    result = datetime.fromisoformat(text)
+    if result.tzinfo is None:
+        result = result.replace(tzinfo=timezone.utc)
+    return result.astimezone(timezone.utc)
 
 
 def driver_code_to_number(

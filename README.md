@@ -1,127 +1,54 @@
 # f1radio
 
-F1 team radio clips with full race context. Built on [OpenF1](https://openf1.org).
+Explore selected F1 team radio clips alongside positions, tyres, gaps and race events. The Python library and command-line tool use [OpenF1's historical API](https://openf1.org/docs/#team-radio) from 2023 onwards. No FastF1, F1 TV login, API key or paid service is required for this historical client.
 
-Load any session from 2023 onwards — every radio clip comes enriched with position, tyres, gaps, flags, overtakes, and pit stops. Everything is cached locally so you only hit the API once.
-
-## Installation
+## Install
 
 ```bash
-pip install f1radio
+python -m pip install f1radio
+python -m pip install 'f1radio[playback]'  # optional audio player
 ```
 
-**Optional extras** for audio playback and transcription:
+Python 3.9 or later. On macOS and Linux, quote extras in the shell. See [GitHub Releases](https://github.com/4f4d/f1radio/releases) for versioned wheels and source archives. To install a downloaded wheel, run `python -m pip install path/to/file.whl`.
 
-```bash
-pip install 'f1radio[playback]'       # audio playback
-pip install 'f1radio[transcribe]'     # whisper transcription (coming soon)
-pip install 'f1radio[all]'            # everything
-```
-
-> **Note:** If you're using zsh (default on macOS), you need quotes around the brackets — `'f1radio[playback]'` instead of `f1radio[playback]`.
-
-**Requirements:** Python 3.9+. No API keys needed.
-
-## Quick Start
+## Explore a session
 
 ```python
 import f1radio
 
-# load a session — race names are fuzzy matched
-session = f1radio.load(2024, "Monza", "R")
-
-# browse clips
-for clip in session.clips:
-    print(f"{clip.driver} | Lap {clip.lap} | P{clip.context.position} | {clip.context.compound}")
-
-# filter by driver
+session = f1radio.load(2024, "Monza", "R", audio=False)
 for clip in session.clips.filter(driver="VER"):
-    print(clip)
-    clip.play()  # requires playback extra
+    print(clip.date, clip.lap, clip.context.position, clip.context.compound)
 
-# export
-session.export_json("monza_radio.json")
-session.export_csv("monza_radio.csv")
+session.export_json("monza.json")
+session.export_csv("monza.csv")
 ```
 
-Race name matching is flexible — `"Monza"`, `"Italian"`, `"Italy"`, `"Italian Grand Prix"` all resolve to the same session.
+Select a circuit or meeting with `R`, `Q`, `S`, `SQ`, `SS`, `FP1`, `FP2` or `FP3`. Use a specific name such as Monza when a country hosts multiple races. Race and Sprint are distinct sessions.
 
-## What You Get
+- `audio=False` skips audio downloads. The original `load()` API defaults to fetching available recordings. Only download audio you have permission to use. `clip.local_path` is `None` if audio is unavailable. Use `clip.play()` for local playback with the optional player.
+- `enrich=False` requests only radio and driver information. Missing context fields are `None`. A lap is assigned only when its time interval is known. Last and best times refer to completed laps. Tyre age counts completed laps at the start of the selected lap.
+- `spoiler_free=True` excludes future events from each clip's context. The complete session event log remains available separately. Default windows are ±10 seconds for race control and ±15 seconds for overtakes and pit stops.
+- `offline=True` reads only cached data. Use the same selector after a successful load. Missing datasets raise `CacheError`. A failed request raises `APIError` or a partial-context warning. Missing radio is a valid empty result.
 
-Every clip is enriched with what was happening at that exact moment:
-
-| Field | Example | Description |
-| ----- | ------- | ----------- |
-| `position` | `1` | Driver's position |
-| `gap_to_leader` | `"+1.432"` | Gap to P1 |
-| `compound` | `"SOFT"` | Current tyre |
-| `tyre_age` | `12` | Laps on current set |
-| `lap_number` | `14` | Current lap |
-| `events` | `["SAFETY CAR"]` | Flags/events within ±30s |
-| `overtakes` | `["VER → NOR for P2"]` | Nearby overtakes |
-| `pit_stops` | `["HAM pitted"]` | Nearby pit activity |
-
-```python
-clip = session.clips[0]
-ctx = clip.context
-
-print(ctx.position)       # 1
-print(ctx.compound)       # "SOFT"
-print(ctx.tyre_age)       # 12
-print(ctx.events)         # ["YELLOW FLAG - Turn 4"]
-```
-
-## CLI
+## Command line
 
 ```bash
-f1radio download 2024 Monza R     # download and cache a session
-f1radio info 2024 Monza R         # show session metadata
-f1radio cache list                # see what's cached
-f1radio cache clear               # clear everything
+f1radio info 2024 Monza R
+f1radio download 2024 Monza R
+f1radio cache list
 ```
 
-## Caching
+`info` does not download audio. `download --force` refreshes existing data and validates replacement audio before saving. `f1radio cache clear` removes all owned sessions. In Python, pass the full year, race and session type to `clear_cache` to select one.
 
-Sessions are cached after first load — subsequent calls are instant with zero API requests. Cache is cleaned up automatically after 30 days of inactivity.
+## Storage and availability
 
-```python
-f1radio.cache_info()       # see cached sessions and sizes
-f1radio.clear_cache()      # wipe everything
-```
+A new per-user cache keeps each OpenF1 session key separate. Legacy caches inside the package are left untouched because old session labels may be incorrect. Use `f1radio.get_cache_dir()` to locate the new cache. Set a dedicated empty directory with `f1radio.set_cache_dir(path)`. Inactive sessions expire after 30 days. Empty results are rechecked after five minutes online.
 
-## API Responsibility
+OpenF1 publishes a selection of recordings and some sessions have no radio. The free historical window begins 30 minutes after a session ends. This client does not access sponsor feeds or sign into protected timing archives. The in-process limit is 2.5 requests per second and 28 per minute. Independent processes share the provider's quota. Use `f1radio.stats.summary()` to inspect request counts.
 
-Built to be a respectful consumer of the OpenF1 API:
+## Rights and contributions
 
-- **Rate limited** — 2.5 req/sec, 28 req/min (under the API's limit of 3/s)
-- **Circuit breaker** — stops after repeated 429s to avoid bans
-- **Conditional requests** — ETag headers to skip unchanged data
-- **Transparent** — `f1radio.stats` shows exactly how many API calls were made
+This is an unofficial fan project, unaffiliated with Formula 1. The [Apache 2.0 license](https://github.com/4f4d/f1radio/blob/main/LICENSE) covers this code. [OpenF1](https://openf1.org/) describes personal, educational and non-commercial access. Audio remains on the provider's servers and is subject to separate rights. No recordings are included. Review the [NOTICE](https://github.com/4f4d/f1radio/blob/main/NOTICE) and [Formula 1 guidelines](https://www.formula1.com/en/toolbar/guidelines.html) before using or sharing data.
 
-## Supported Sessions
-
-| Code | Session |
-| ---- | ------- |
-| R | Race |
-| Q | Qualifying |
-| S | Sprint |
-| SQ | Sprint Qualifying |
-| FP1 | Free Practice 1 |
-| FP2 | Free Practice 2 |
-| FP3 | Free Practice 3 |
-
-Data available from the **2023 season** onwards (OpenF1 limitation).
-
-## Data Source
-
-All data comes from [OpenF1](https://openf1.org) under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Audio files are hosted by Formula One Management.
-
-**This package is for personal and non-commercial use.** See the [NOTICE](https://github.com/4f4d/f1radio/blob/main/NOTICE) file for details.
-
-## License
-
-Apache 2.0 — see [LICENSE](https://github.com/4f4d/f1radio/blob/main/LICENSE).
-
-## Contributing
-
-See [CONTRIBUTING.md](https://github.com/4f4d/f1radio/blob/main/CONTRIBUTING.md) for development setup and guidelines.
+See [CONTRIBUTING.md](https://github.com/4f4d/f1radio/blob/main/CONTRIBUTING.md) for setup and tests. Please use synthetic fixtures in contributions.

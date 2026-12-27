@@ -119,7 +119,7 @@ MOCK_STINTS = [
         "compound": "MEDIUM",
         "lap_start": 1,
         "lap_end": 20,
-        "tyre_age_at_n_laps": 0,
+        "tyre_age_at_start": 0,
     },
     {
         "driver_number": 1,
@@ -127,7 +127,7 @@ MOCK_STINTS = [
         "compound": "HARD",
         "lap_start": 21,
         "lap_end": None,
-        "tyre_age_at_n_laps": 0,
+        "tyre_age_at_start": 0,
     },
     {
         "driver_number": 44,
@@ -135,7 +135,7 @@ MOCK_STINTS = [
         "compound": "SOFT",
         "lap_start": 1,
         "lap_end": 15,
-        "tyre_age_at_n_laps": 0,
+        "tyre_age_at_start": 0,
     },
 ]
 
@@ -143,20 +143,23 @@ MOCK_LAPS = [
     {
         "driver_number": 1,
         "lap_number": 14,
+        "date_start": "2023-09-03T13:32:00.000000+00:00",
         "lap_duration": 92.456,
-        "date": "2023-09-03T13:32:00.000000+00:00",
+        "is_pit_out_lap": False,
     },
     {
         "driver_number": 44,
         "lap_number": 15,
+        "date_start": "2023-09-03T13:45:00.000000+00:00",
         "lap_duration": 91.234,
-        "date": "2023-09-03T13:45:00.000000+00:00",
+        "is_pit_out_lap": False,
     },
     {
         "driver_number": 1,
         "lap_number": 25,
+        "date_start": "2023-09-03T14:09:30.000000+00:00",
         "lap_duration": 93.100,
-        "date": "2023-09-03T14:09:30.000000+00:00",
+        "is_pit_out_lap": False,
     },
 ]
 

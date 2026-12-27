@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "f1radio"
-version = "1.0.3"
+dynamic = ["version"]
 description = "F1 team radio clips enriched with full race context — positions, gaps, tyres, events, overtakes"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -53,6 +53,12 @@ Homepage = "https://github.com/4f4d/f1radio"
 Repository = "https://github.com/4f4d/f1radio"
 Issues = "https://github.com/4f4d/f1radio/issues"
 Documentation = "https://github.com/4f4d/f1radio#readme"
+
+[tool.hatch.version]
+path = "f1radio/_version.py"
+
+[tool.hatch.build]
+exclude = ["/plans", "/dist", "**/.cache", "**/__pycache__", "*.mp3"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["f1radio"]
