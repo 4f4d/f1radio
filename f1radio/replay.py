@@ -8,17 +8,47 @@ from __future__ import annotations
 import json
 import re
 from bisect import bisect_right
+from dataclasses import fields
 from datetime import datetime, timezone
 from pathlib import Path
 
 from f1radio.audio import valid_audio
 from f1radio.cache import CACHE_FORMAT_VERSION, get_cache_dir
-from f1radio.models import Clip, ClipList
+from f1radio.models import Clip, ClipContext, ClipList
 from f1radio.utils import _parse_iso_datetime
 
 
+def _context(row, index):
+    """Restore only the typed fields emitted by Clip.to_dict()."""
+    data = {}
+    for definition in fields(ClipContext):
+        name = definition.name
+        field = "context_" + name
+        if field not in row:
+            continue
+        value = row[field]
+        if name in ("events", "overtakes", "pit_stops"):
+            valid = isinstance(value, list) and all(isinstance(item, str) for item in value)
+        elif name in ("position", "stint_number", "tyre_age", "lap_number"):
+            valid = value is None or (type(value) is int and value >= 0)
+        else:
+            valid = value is None or isinstance(value, str)
+        if not valid:
+            raise ValueError(f"Clip {index} has invalid {field}")
+        data[name] = value
+    return ClipContext(**data)
+
+
+def _timestamp(value):
+    if not isinstance(value, str) or not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:[0-5]\d)", value
+    ):
+        raise ValueError("Expected an ISO timestamp with UTC offset")
+    return _parse_iso_datetime(value)
+
+
 def _local_audio(value, directory, session_key):
-    if not isinstance(value, str) or not value or value.startswith(("//", "\\\\")):
+    if not isinstance(value, str) or not value or "\x00" in value or value.startswith(("//", "\\\\")):
         return None
     if ":" in value and not Path(value).is_absolute():
         return None
@@ -34,9 +64,10 @@ def _local_audio(value, directory, session_key):
             return None
     file = root / raw
     try:
-        if file.is_symlink() or not file.resolve().is_relative_to(root.resolve()):
+        resolved = file.resolve()
+        if file.is_symlink() or not resolved.is_relative_to(root.resolve()):
             return None
-        return str(file) if valid_audio(file) else None
+        return str(resolved) if valid_audio(resolved) else None
     except (OSError, ValueError, RuntimeError):
         return None
 
@@ -64,7 +95,10 @@ class RadioTimeline:
         source = Path(path).expanduser()
         if not source.is_file() or source.stat().st_size > 8 * 1024 * 1024:
             raise ValueError("Expected a local timeline JSON file no larger than 8 MiB")
-        data = json.loads(source.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(source.read_text(encoding="utf-8"))
+        except RecursionError as error:
+            raise ValueError("Timeline JSON is nested too deeply") from error
         if not isinstance(data, dict) or not isinstance(data.get("clips"), list):
             raise ValueError("Expected a clips array")
         year, race, kind = data.get("year"), data.get("race"), data.get("session_type")
@@ -81,18 +115,19 @@ class RadioTimeline:
             if not isinstance(row, dict):
                 raise ValueError(f"Invalid clip {index}")
             date, driver = row.get("date"), row.get("driver")
-            if not isinstance(date, str) or not re.fullmatch(
-                r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})", date
-            ):
-                raise ValueError(f"Clip {index} requires an ISO timestamp with UTC offset")
             try:
-                stamp = _parse_iso_datetime(date)
+                stamp = _timestamp(date)
             except (ValueError, OverflowError) as error:
-                raise ValueError(f"Invalid timestamp at clip {index}") from error
+                raise ValueError(f"Clip {index} requires an ISO timestamp with UTC offset") from error
             if not isinstance(driver, str) or not driver.strip():
                 raise ValueError(f"Clip {index} requires a driver")
+            context = _context(row, index)
             number, lap = row.get("driver_number", 0), row.get("lap")
-            if type(number) is not int or (lap is not None and type(lap) is not int):
+            if lap is None:
+                lap = context.lap_number
+            if type(number) is not int or number < 0 or (
+                lap is not None and (type(lap) is not int or lap < 0)
+            ):
                 raise ValueError(f"Invalid driver number or lap at clip {index}")
             if any(row.get(k) is not None and not isinstance(row[k], str)
                    for k in ("time", "driver_name", "team")):
@@ -100,7 +135,7 @@ class RadioTimeline:
             audio = _local_audio(row.get("local_path"), directory, key)
             clips.append(Clip(driver, number, row.get("driver_name") or driver, row.get("team") or "",
                               row.get("time") or stamp.strftime("%H:%M:%S UTC"), date,
-                              lap, "", audio))
+                              lap, "", audio, context))
         return cls(clips, year=year, race=race, session_type=kind, session_key=key)
 
     def _cursor(self, when: datetime) -> int:

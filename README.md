@@ -74,7 +74,11 @@ A replay can use timestamps alone, including when a provider has no clips. Save 
 
 ```bash
 f1radio timeline radio.json --at 2026-06-01T13:00:10Z
+f1radio timeline radio.json --details
+f1radio timeline radio.json --play 2  # requires my-clip.mp3 and the playback extra
 ```
+
+Use `--details` to see saved positions, tyres, gaps, laps and nearby events. Clip numbers start at 1 in chronological order. With `--at`, only visible rows can be played. Playback is explicit and local. The time cutoff filters clips, so export with `--spoiler-free` if each clip should exclude later events.
 
 ```python
 from datetime import datetime, timezone

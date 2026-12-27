@@ -104,6 +104,36 @@ def _cmd_info(args: argparse.Namespace) -> None:
         sys.exit(1)
 
 
+def _text(value):
+    """Keep untrusted labels on a single printable terminal line."""
+    return "".join(c if c.isprintable() else " " for c in str(value))
+
+
+def _cmd_timeline(args):
+    from f1radio.replay import RadioTimeline, _timestamp
+
+    data = RadioTimeline.from_file(args.file)
+    clips = data.clips if args.at is None else data.visible_at(_timestamp(args.at))
+    if args.play is not None and not 1 <= args.play <= len(clips):
+        raise ValueError("Choose a visible clip number starting at 1")
+    print(f"{data.year} {_text(data.race)} ({_text(data.session_type)}) | {len(clips)} visible clips")
+    for index, clip in enumerate(clips, start=1):
+        status = "local audio" if clip.local_path else "marker"
+        label = f"{clip.date}  {_text(clip.driver)}  {status}"
+        if args.details:
+            ctx = clip.context
+            fields = [f"Lap {clip.lap}" if clip.lap is not None else None,
+                      f"P{ctx.position}" if ctx.position is not None else None,
+                      ctx.compound, ctx.gap_to_leader]
+            label = "  ".join([f"{index:>3}", label] + [_text(x) for x in fields if x])
+        print(label)
+        if args.details:
+            for event in ctx.events + ctx.overtakes + ctx.pit_stops:
+                print(f"      {_text(event)}")
+    if args.play is not None:
+        clips[args.play - 1].play()
+
+
 def _cmd_cache_list(args: argparse.Namespace) -> None:
     """List cached sessions."""
     import f1radio
@@ -199,6 +229,9 @@ def main(argv: list[str] | None = None) -> None:
     timeline.add_argument("file")
     timeline.add_argument("--at", help="Only show clips through an ISO time with UTC offset")
 
+    timeline.add_argument("--details", action="store_true", help="Show clip numbers and saved race context")
+    timeline.add_argument("--play", type=int, metavar="N", help="Play visible clip N from disk (1-based)")
+
     # cache
     cache_parser = subparsers.add_parser(
         "cache",
@@ -232,19 +265,11 @@ def main(argv: list[str] | None = None) -> None:
         except Exception as error:
             parser.exit(1, f"Error: {error}\n")
     elif args.command == "timeline":
-        from datetime import datetime
-        from f1radio.replay import RadioTimeline
+        from f1radio.exceptions import PlaybackError
         try:
-            data = RadioTimeline.from_file(args.file)
-            clips = data.clips
-            if args.at is not None:
-                clips = data.visible_at(datetime.fromisoformat(args.at.replace("Z", "+00:00")))
-            print(f"{data.year} {data.race} ({data.session_type}) | {len(clips)} visible clips")
-            for clip in clips:
-                status = "local audio" if clip.local_path else "marker"
-                print(f"{clip.date}  {clip.driver}  {status}")
-        except (OSError, ValueError, OverflowError) as error:
-            parser.exit(1, f"Error: {error}\n")
+            _cmd_timeline(args)
+        except (OSError, ValueError, OverflowError, PlaybackError) as error:
+            parser.exit(1, f"Error: {_text(error)}\n")
     elif args.command == "cache":
         if args.cache_command == "list":
             _cmd_cache_list(args)

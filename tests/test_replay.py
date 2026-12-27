@@ -139,3 +139,98 @@ def test_seek_matches_linear_reference_across_simultaneous_clips(tmp_path):
         assert [clip.driver for clip in timeline.visible_at(at)] == expected
         following = timeline.next_after(at)
         assert (following.driver if following else None) == (upcoming[0] if upcoming else None)
+
+
+@pytest.mark.parametrize("portable", [True, False])
+def test_export_restores_every_context_field(tmp_path, sample_session, portable):
+    from f1radio import ClipContext
+
+    sample_session.clips[0].context = ClipContext(
+        position=3, gap_to_leader="+2.300s", interval_ahead="+1.000s",
+        compound="SOFT", stint_number=1, tyre_age=0, last_lap_time="1:14.901",
+        best_lap_time="1:14.899", lap_number=14, events=["Yellow flag", "Clear"],
+        overtakes=["ABC passed XYZ"], pit_stops=["PIT — ABC"],
+    )
+    target = tmp_path / "session.json"
+    sample_session.export_json(target, portable=portable)
+    timeline = RadioTimeline.from_file(target)
+    assert [clip.context for clip in timeline.clips] == [clip.context for clip in sample_session.clips]
+    assert timeline.clips.filter(event="pit") == [timeline.clips[0]]
+    assert not any(clip.recording_url for clip in timeline.clips)
+    assert timeline.clips[0].context.tyre_age == 0
+
+
+@pytest.mark.parametrize("field,value", [
+    ("position", True), ("position", -1), ("compound", 7), ("lap_number", 2.5),
+    ("events", "flag"), ("pit_stops", [False]), ("overtakes", [{"event": "pass"}]),
+    ("gap_to_leader", {}), ("stint_number", "2"), ("tyre_age", -2),
+])
+def test_invalid_context_reports_clip_and_field(tmp_path, field, value):
+    key = "context_" + field
+    path = write(tmp_path / "broken.json", [RECORD, {**RECORD, key: value}])
+    with pytest.raises(ValueError, match=f"1.*{key}"):
+        RadioTimeline.from_file(path)
+
+
+def test_unknown_fields_and_missing_values_are_compatible(tmp_path):
+    path = write(tmp_path / "markers.json", [
+        dict(RECORD, context_lap_number=7, context_unknown=True), RECORD
+    ])
+    a, b = RadioTimeline.from_file(path).clips
+    assert a.lap == 7 and b.lap is None
+    a.context.events.append("Flag")
+    assert b.context.events == []
+
+
+def test_local_player_rechecks_audio_after_import(tmp_path, monkeypatch):
+    from f1radio import PlaybackError
+
+    audio = tmp_path / "local.mp3"
+    audio.write_bytes(AUDIO)
+    source = write(tmp_path / "radio.json", [dict(RECORD, local_path=audio.name)])
+    clip = RadioTimeline.from_file(source).clips[0]
+    play = Mock()
+    monkeypatch.setattr("f1radio.playback.play_audio", play)
+    audio.write_bytes(b"truncated")
+    with pytest.raises(PlaybackError, match="invalid"):
+        clip.play()
+    audio.unlink()
+    with pytest.raises(FileNotFoundError):
+        clip.play()
+    play.assert_not_called()
+
+
+def test_timeline_cli_explicit_visible_selection(tmp_path, capsys, monkeypatch):
+    (tmp_path / "file.mp3").write_bytes(AUDIO)
+    source = write(tmp_path / "markers.json", [
+        dict(RECORD, context_compound="MEDIUM", context_position=6, lap=4),
+        dict(RECORD, driver="XYZ", date="2025-01-01T00:00:01Z", local_path="file.mp3"),
+    ])
+    play = Mock()
+    monkeypatch.setattr("f1radio.playback.play_audio", play)
+    main(["timeline", str(source), "--details"])
+    info = capsys.readouterr().out
+    assert "P6" in info and "MEDIUM" in info and "Lap 4" in info
+    for args in (["--play", "0"], ["--play", "1"], ["--play", "2", "--at", STAMP]):
+        with pytest.raises(SystemExit) as exc:
+            main(["timeline", str(source)] + args)
+        assert exc.value.code == 1
+        assert "Traceback" not in capsys.readouterr().err
+    play.assert_not_called()
+    main(["timeline", str(source), "--play", "2"])
+    play.assert_called_once_with(str((tmp_path / "file.mp3").resolve()), block=True)
+
+
+def test_bad_offsets_and_invalid_audio_path(tmp_path):
+    source = tmp_path / "radio.json"
+    with pytest.raises(ValueError, match="offset"):
+        RadioTimeline.from_file(write(source, [dict(RECORD, date="2026-01-01T00:00:00+00:60")]))
+    write(source, [dict(RECORD, local_path="bad\x00.mp3")])
+    assert RadioTimeline.from_file(source).clips[0].local_path is None
+
+
+def test_timeline_cli_prints_metadata_as_plain_text(tmp_path, capsys):
+    path = write(tmp_path / "file.json", [dict(RECORD, context_events=["\x1b[2JFlag\nGreen"])])
+    main(["timeline", str(path), "--details"])
+    out = capsys.readouterr().out
+    assert "\x1b" not in out and "Flag Green" in out

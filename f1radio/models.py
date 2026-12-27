@@ -125,10 +125,14 @@ class Clip:
 
     def play(self, block: bool = True) -> None:
         """Play the audio clip. Requires the [playback] extra."""
+        from pathlib import Path
+        from f1radio.exceptions import PlaybackError
         from f1radio.playback import play_audio
 
-        if not self.local_path:
-            raise FileNotFoundError("No local audio file. Load the session first.")
+        if not self.local_path or not Path(self.local_path).is_file():
+            raise FileNotFoundError("No local audio for this marker. Attach a local MP3 first.")
+        if not self.audio_available:
+            raise PlaybackError("The local MP3 is invalid or incomplete. Replace it before playback.")
         play_audio(self.local_path, block=block)
 
     def to_dict(self) -> Dict[str, Any]:

@@ -34,7 +34,7 @@ If a particular dataset is missing, a normal online load can reuse the other cac
 
 ## Why do I see a marker but hear nothing?
 
-The CLI exports portable metadata without local file paths. The timeline command lists markers and never plays recordings. For playback, install the optional player, use a local MP3 you have permission to use, and follow the [local replay instructions](../README.md#local-replay). Never put a remote URL in the local path field.
+The CLI exports portable metadata without local file paths. Use `f1radio timeline markers.json --details` to see numbered rows. Playback requires an attached MP3 and an explicit choice such as `--play 2`. For playback, install the optional player, use a local MP3 you have permission to use, and follow the [local replay instructions](../README.md#local-replay). Never put a remote URL in the local path field.
 
 ## What if access is restricted?
 

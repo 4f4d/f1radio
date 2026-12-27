@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-27
+
+- Restore positions, gaps, tyres, lap times and nearby events when reopening an exported JSON timeline.
+- Validate context fields and timestamps while keeping simple local marker files compatible.
+- Inspect saved race context with `timeline --details` and play one visible local file with `--play N`. Recheck audio before playback.
+
 ## [1.2.0] - 2026-12-27
 
 - Read local recordings and timestamp-only markers without network access.
