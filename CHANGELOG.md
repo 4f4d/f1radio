@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-28
+
+- Inspect, validate and export community video references with `cues`. The four built-in 2026 races contain eight timed event references and two lap bookmarks.
+- Retrieve 2026 race-control messages and driver crossings with `timing` from TracingInsights, independently of OpenF1. Reopen cached timing offline.
+- Align local timelines with `sync`, using actual frame times, dated circuit-local filenames or a checked fit to an uncut recording. Preserve the timing basis and report clock differences.
+- Include the exact final frame with `ReplayClock.frame_times()`. Use `timeline --elapsed` and `timeline --post-race` to separate replay and later messages.
+- Keep 1.4 timeline compatibility. No new dependencies, credentials or bundled recordings.
+
 ## [1.4.0] - 2026-12-27
 
 - Read archived sessions from 2018 onward with `--source f1archive`, independently of OpenF1. OpenF1 stays the default.

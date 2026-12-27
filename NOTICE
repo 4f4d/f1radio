@@ -17,6 +17,11 @@ F1Archive (https://f1archive.org/docs). Its description of sources and
 media rights is at https://f1archive.org/about. Public access does not
 grant permission to redistribute recordings or timing data.
 
+Optional 2026 race timing uses the TracingInsights public dataset
+(https://github.com/TracingInsights/2026). Video references link to the
+official Formula 1 channel (https://www.youtube.com/@Formula1).
+The video host controls availability. No video or transcript is included.
+
 The Apache 2.0 license covers the source code. It does not grant rights
 to Formula 1 data, branding, recordings or third-party media. No recordings
 are included. Use and share only material for which you have permission.

@@ -11,6 +11,21 @@ python -m pip install 'f1radio[playback]'  # optional audio player
 
 Python 3.9 or later. On macOS and Linux, quote extras in the shell. See [GitHub Releases](https://github.com/4f4d/f1radio/releases) for versioned wheels and source archives. To install a downloaded wheel, run `python -m pip install path/to/file.whl`.
 
+## Sync a race with missing radio
+
+```sh
+f1radio cues 2026 Japan
+f1radio cues 2026 Japan -o japan.json
+f1radio sync japan.json --tracinginsights -o japan-replay.json
+f1radio timeline japan-replay.json --elapsed 2048.921 --details
+```
+
+Try Australia, China, Japan or Miami in 2026. Ten reviewed links point into official Radio Rewind videos. Eight mark a flag or finish and two describe a lap or range. These videos are edited. An event timestamp cannot establish exactly when someone spoke. Open a segment explicitly with `f1radio cues 2026 Japan --open 2`.
+
+The built-in list works offline. The optional [TracingInsights](https://github.com/TracingInsights/2026) timing lookup supports completed 2026 Grand Prix races independently of OpenF1. It caches race timing for later use with `--offline`. With a known first frame you can instead use `--origin` and supply your own UTC times entirely offline.
+
+See the [synchronization guide](https://github.com/4f4d/f1radio/blob/main/docs/synchronization.md) for community sheets, recording calibration, driver laps, post-race messages and the Python replay clock.
+
 ## Choose a radio source
 
 ```sh
@@ -42,7 +57,7 @@ for clip in session.clips:
     print(clip.driver, clip.date, clip.sources, clip.archive_id)
 ```
 
-Use a year and meeting name with F1Archive. Numeric `--session-key` values identify OpenF1 sessions and work with `openf1` or `merged`. The archive supplies UTC markers and driver names. Lap numbers, positions and race events require OpenF1 context. Use `--basic` for a merged export without that context. When a country hosts multiple events, use the full Grand Prix name. For an unnumbered single practice use `FP1`.
+Use a year and meeting name with F1Archive. Numeric `--session-key` values identify OpenF1 sessions and work with `openf1` or `merged`. The archive supplies UTC markers and driver names. Enriched session exports use OpenF1 for laps, positions and race events. You can also add driver laps to a local timeline with `sync --tracinginsights`. Use `--basic` for a merged export without that context. When a country hosts multiple events, use the full Grand Prix name. For an unnumbered single practice use `FP1`.
 
 Both new source modes default to metadata only. To retrieve recordings you have permission to use, explicitly call `clip.download()`, set `audio=True` or use `f1radio download` with your chosen source. An indexed archive mirror is tried only when the original host reports the file missing (404 or 410). Imported files and offline loads never fetch media.
 
@@ -174,7 +189,7 @@ Local files are limited to 8 MiB of JSON. The reader ignores remote URLs. It acc
 
 The per-user cache separates numeric OpenF1 keys and F1Archive session slugs. The merged view is rebuilt from those independent indexes. Run the same selector online first to populate the data you need offline. Legacy caches inside the package are left untouched because old session labels may be incorrect. Use `f1radio.get_cache_dir()` to locate the new cache. Set a dedicated empty directory with `f1radio.set_cache_dir(path)`. Inactive sessions expire after 30 days. Empty results are rechecked after five minutes online.
 
-OpenF1 publishes a selection of recordings and some sessions have no radio. The OpenF1 client waits until 30 minutes after the published end when available. F1Archive must mark a session archived and its start time must be in the past. Its season listing omits individual end times. This client does not access sponsor feeds or sign into protected timing archives. Metadata requests are limited in-process to 28 per minute per provider, with at most 2.5 per second for OpenF1 and one per second for F1Archive. Independent processes share the provider's quota. Use `f1radio.stats.summary()` to inspect request counts.
+OpenF1 publishes a selection of recordings and some sessions have no radio. The OpenF1 client waits until 30 minutes after the published end when available. F1Archive must mark a session archived and its start time must be in the past. Its season listing omits individual end times. This client does not access sponsor feeds or sign into protected timing archives. Metadata requests are limited in-process to 28 per minute per provider, with at most 2.5 per second for OpenF1 and one per second each for F1Archive and TracingInsights. Independent processes share the provider's quota. Use `f1radio.stats.summary()` to inspect request counts.
 
 For empty results, missing cached datasets and silent markers, see [Troubleshooting historical radio](https://github.com/4f4d/f1radio/blob/main/docs/troubleshooting.md).
 
