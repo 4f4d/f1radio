@@ -58,6 +58,38 @@ f1radio cache list
 
 `info`, `coverage` and `export` skip audio downloads. Add `--offline` to use cached data. The CLI exports portable files. Use `--basic` for just radio and drivers. `download --force` refreshes existing data and validates replacement audio before saving. `f1radio cache clear` removes all owned sessions. In Python, pass the full year, race and session type to `clear_cache` to select one.
 
+## Local replay
+
+A replay can use timestamps alone, including when a provider has no clips. Save this fictional example as `radio.json` and optionally put your own authorized recording beside it.
+
+```json
+{
+  "year": 2026, "race": "Example Grand Prix", "session_type": "Race",
+  "clips": [
+    {"date": "2026-06-01T13:00:00Z", "driver": "ABC", "lap": 2},
+    {"date": "2026-06-01T13:00:15Z", "driver": "XYZ", "local_path": "my-clip.mp3"}
+  ]
+}
+```
+
+```bash
+f1radio timeline radio.json --at 2026-06-01T13:00:10Z
+```
+
+```python
+from datetime import datetime, timezone
+from f1radio import RadioTimeline
+
+timeline = RadioTimeline.from_file("radio.json")
+now = datetime(2026, 6, 1, 13, 0, 10, tzinfo=timezone.utc)
+print(timeline.visible_at(now))  # ABC only
+print(timeline.next_after(now))  # XYZ
+```
+
+Use a timezone-aware replay clock. Seeking backwards recalculates the visible list. Provider timestamps locate published clips and may differ from when the driver spoke. To bookmark a subset of events, use `RadioTimeline.from_session(session.select(event="pit"))` or export that selection as JSON.
+
+Local files are limited to 8 MiB of JSON. The reader ignores remote URLs. It accepts relative MP3s under the file's directory and existing absolute paths in the matching session audio cache. Missing or invalid audio leaves a silent marker. Imported clips cannot fetch audio. No playback starts automatically. Keep exports containing local paths private.
+
 ## Storage and availability
 
 A new per-user cache keeps each OpenF1 session key separate. Legacy caches inside the package are left untouched because old session labels may be incorrect. Use `f1radio.get_cache_dir()` to locate the new cache. Set a dedicated empty directory with `f1radio.set_cache_dir(path)`. Inactive sessions expire after 30 days. Empty results are rechecked after five minutes online.

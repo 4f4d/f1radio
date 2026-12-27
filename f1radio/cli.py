@@ -195,6 +195,10 @@ def main(argv: list[str] | None = None) -> None:
     group.add_argument("--offline", action="store_true", help="Only list cached sessions")
     group.add_argument("--force", action="store_true", help="Refresh radio indexes")
 
+    timeline = subparsers.add_parser("timeline", help="Inspect a local radio JSON file offline")
+    timeline.add_argument("file")
+    timeline.add_argument("--at", help="Only show clips through an ISO time with UTC offset")
+
     # cache
     cache_parser = subparsers.add_parser(
         "cache",
@@ -226,6 +230,20 @@ def main(argv: list[str] | None = None) -> None:
         try:
             (_cmd_coverage if args.command == "coverage" else _cmd_export)(args)
         except Exception as error:
+            parser.exit(1, f"Error: {error}\n")
+    elif args.command == "timeline":
+        from datetime import datetime
+        from f1radio.replay import RadioTimeline
+        try:
+            data = RadioTimeline.from_file(args.file)
+            clips = data.clips
+            if args.at is not None:
+                clips = data.visible_at(datetime.fromisoformat(args.at.replace("Z", "+00:00")))
+            print(f"{data.year} {data.race} ({data.session_type}) | {len(clips)} visible clips")
+            for clip in clips:
+                status = "local audio" if clip.local_path else "marker"
+                print(f"{clip.date}  {clip.driver}  {status}")
+        except (OSError, ValueError, OverflowError) as error:
             parser.exit(1, f"Error: {error}\n")
     elif args.command == "cache":
         if args.cache_command == "list":

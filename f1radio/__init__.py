@@ -31,6 +31,7 @@ from f1radio.exceptions import (
 )
 from f1radio.loader import load, _build_clips
 from f1radio.models import Clip, ClipContext, ClipList, Session
+from f1radio.replay import RadioTimeline
 from f1radio.resolver import resolve_session as _resolve_session
 
 __all__ = [
@@ -43,6 +44,7 @@ __all__ = [
     "get_cache_dir",
     "stats",
     "Session",
+    "RadioTimeline",
     "Clip",
     "ClipList",
     "ClipContext",

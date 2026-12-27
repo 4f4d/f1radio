@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-27
+
+- Read local recordings and timestamp-only markers without network access.
+- Build replay timelines from selections or JSON and query them across pauses and rewinds.
+- Inspect markers offline with the timeline command.
+
 ## [1.1.0] - 2026-12-27
 
 - Discover historical coverage and load exact OpenF1 session keys without downloading audio.
