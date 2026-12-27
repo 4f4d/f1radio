@@ -31,15 +31,32 @@ Select a circuit or meeting with `R`, `Q`, `S`, `SQ`, `SS`, `FP1`, `FP2` or `FP3
 - `spoiler_free=True` excludes future events from each clip's context. The complete session event log remains available separately. Default windows are ±10 seconds for race control and ±15 seconds for overtakes and pit stops.
 - `offline=True` reads only cached data. Use the same selector after a successful load. Missing datasets raise `CacheError`. A failed request raises `APIError` or a partial-context warning. Missing radio is a valid empty result.
 
+## Find available recordings
+
+```python
+print(f1radio.coverage(2026, offline=True))  # cached indexes only
+session = f1radio.load_by_key(11291)  # 2026 Canadian GP, metadata by default
+print(session.summary())
+session.select(driver="VER", event="pit").export_json("pit.json", portable=True)
+```
+
+Online coverage uses the calendar and radio indexes. It distinguishes zero published clips from an unknown count. Authentication and quota errors stop the scan. An index alone has no driver or lap information. Load the session once online before requesting those details offline.
+
+Use `clip.audio_available` to check the local file. With permission, call `clip.download()` on an online session for one recording. `Session.select()` accepts driver, lap, inclusive after/before times, and event text including `pit` and `overtake`. Event matches describe nearby events, not the words spoken. Portable exports omit local paths and retain source URLs.
+
 ## Command line
 
 ```bash
+f1radio coverage 2026 --json
 f1radio info 2024 Monza R
+f1radio info --session-key 11291
+f1radio export --session-key 11291 --driver VER -o radio.json
+f1radio export 2024 Monza R --lap 12 --spoiler-free -o lap.csv
 f1radio download 2024 Monza R
 f1radio cache list
 ```
 
-`info` does not download audio. `download --force` refreshes existing data and validates replacement audio before saving. `f1radio cache clear` removes all owned sessions. In Python, pass the full year, race and session type to `clear_cache` to select one.
+`info`, `coverage` and `export` skip audio downloads. Add `--offline` to use cached data. The CLI exports portable files. Use `--basic` for just radio and drivers. `download --force` refreshes existing data and validates replacement audio before saving. `f1radio cache clear` removes all owned sessions. In Python, pass the full year, race and session type to `clear_cache` to select one.
 
 ## Storage and availability
 

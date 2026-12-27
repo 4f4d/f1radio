@@ -17,7 +17,9 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+from pathlib import Path
 
 from f1radio._version import __version__
 
@@ -46,18 +48,48 @@ def _cmd_download(args: argparse.Namespace) -> None:
         sys.exit(1)
 
 
-def _cmd_info(args: argparse.Namespace) -> None:
-    """Show session info (from cache if available)."""
+def _session(args, *, enrich=False):
     import f1radio
 
+    options = dict(audio=False, enrich=enrich, verbose=False, offline=args.offline,
+                   spoiler_free=getattr(args, "spoiler_free", False))
+    if args.session_key is not None:
+        return f1radio.load_by_key(args.session_key, **options)
+    return f1radio.load(args.year, args.race, args.session, **options)
+
+
+def _cmd_coverage(args):
+    import f1radio
+
+    results = f1radio.coverage(args.year, args.session, offline=args.offline,
+                               force_refresh=args.force)
+    if args.json:
+        print(json.dumps(results))
+        return
+    for item in results:
+        count = "?" if item["clips"] is None else str(item["clips"])
+        print(f"{item['session_key']}  {count:>3}  {item['status']:<18}  {item['race']}")
+    if not results:
+        print("No matching sessions in cache." if args.offline else "No matching sessions.")
+
+
+def _cmd_export(args):
+    suffix = Path(args.output).suffix.lower()
+    if suffix not in (".json", ".csv"):
+        raise ValueError("Choose a .json or .csv output file")
+    driver = int(args.driver) if args.driver and args.driver.isdigit() else args.driver
+    session = _session(args, enrich=not args.basic).select(
+        driver=driver, lap=args.lap, after=args.after, before=args.before, event=args.event,
+    )
+    export = session.export_json if suffix == ".json" else session.export_csv
+    export(args.output, portable=True)
+    print(f"Exported {len(session)} clips to {args.output}")
+
+
+def _cmd_info(args: argparse.Namespace) -> None:
+    """Show session info (from cache if available)."""
     try:
-        session = f1radio.load(
-            year=args.year,
-            race=args.race,
-            session=args.session,
-            verbose=False,
-            audio=False, enrich=False,
-        )
+        session = _session(args)
         print(session)
         print(f"  Clips: {len(session.clips)}")
         print(f"  Drivers: {', '.join(session.drivers)}")
@@ -138,9 +170,30 @@ def main(argv: list[str] | None = None) -> None:
         "info",
         help="Show session info",
     )
-    info_parser.add_argument("year", type=int)
-    info_parser.add_argument("race")
-    info_parser.add_argument("session", nargs="?", default="R")
+    export_parser = subparsers.add_parser("export", help="Save filtered metadata without local paths")
+    for command in (info_parser, export_parser):
+        command.add_argument("year", type=int, nargs="?")
+        command.add_argument("race", nargs="?")
+        command.add_argument("session", nargs="?", default="R")
+        command.add_argument("--session-key", type=int, help="Exact OpenF1 key instead of YEAR RACE")
+        command.add_argument("--offline", action="store_true", help="Only use cached data")
+
+    export_parser.add_argument("-o", "--output", required=True, help="Output .json or .csv file")
+    export_parser.add_argument("--driver", help="Driver code or number")
+    export_parser.add_argument("--lap", type=int)
+    export_parser.add_argument("--event", help="Race control text, pit or overtake")
+    export_parser.add_argument("--after", help="Inclusive session time HH:MM:SS")
+    export_parser.add_argument("--before", help="Inclusive session time HH:MM:SS")
+    export_parser.add_argument("--spoiler-free", action="store_true")
+    export_parser.add_argument("--basic", action="store_true", help="Skip race context")
+
+    coverage = subparsers.add_parser("coverage", help="List historical radio counts by session")
+    coverage.add_argument("year", type=int)
+    coverage.add_argument("session", nargs="?", default="R")
+    coverage.add_argument("--json", action="store_true")
+    group = coverage.add_mutually_exclusive_group()
+    group.add_argument("--offline", action="store_true", help="Only list cached sessions")
+    group.add_argument("--force", action="store_true", help="Refresh radio indexes")
 
     # cache
     cache_parser = subparsers.add_parser(
@@ -153,6 +206,14 @@ def main(argv: list[str] | None = None) -> None:
 
     args = parser.parse_args(argv)
 
+    if args.command in ("info", "export"):
+        if args.session_key is None and (args.year is None or not args.race):
+            parser.error("provide YEAR RACE [SESSION] or --session-key KEY")
+        if args.session_key is not None and args.year is not None:
+            parser.error("use --session-key on its own")
+        if args.command == "export" and args.basic and (args.lap is not None or args.event is not None):
+            parser.error("--lap and --event require race context")
+
     if args.command is None:
         parser.print_help()
         sys.exit(0)
@@ -161,6 +222,11 @@ def main(argv: list[str] | None = None) -> None:
         _cmd_download(args)
     elif args.command == "info":
         _cmd_info(args)
+    elif args.command in ("coverage", "export"):
+        try:
+            (_cmd_coverage if args.command == "coverage" else _cmd_export)(args)
+        except Exception as error:
+            parser.exit(1, f"Error: {error}\n")
     elif args.command == "cache":
         if args.cache_command == "list":
             _cmd_cache_list(args)

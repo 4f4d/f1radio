@@ -93,7 +93,7 @@ def _build_clips(radio_data, context, cache_audio_dir: Path, session_start: Opti
 
 
 def _read_session(client, meta, *, verbose, force_refresh=False, audio=True,
-                  offline=False, enrich=True, spoiler_free=False):
+                  offline=False, enrich=True, spoiler_free=False, index_only=False):
     key = meta["session_key"]
     selector = (meta["year"], meta["race"], meta["session_type"])
     cache = CacheManager(client, session_key=key, offline=offline)
@@ -121,7 +121,7 @@ def _read_session(client, meta, *, verbose, force_refresh=False, audio=True,
 
     radio = rows("team_radio")
     context = {}
-    if radio:
+    if radio and not index_only:
         for endpoint in CONTEXT if enrich else ("drivers",):
             try:
                 context[endpoint] = rows(endpoint)
@@ -129,7 +129,7 @@ def _read_session(client, meta, *, verbose, force_refresh=False, audio=True,
                 if force_refresh or error.status_code in (401, 403, 429):
                     raise
                 warnings.warn(f"Partial context for {key}. {error}", stacklevel=2)
-    elif verbose:
+    elif verbose and not radio:
         warnings.warn(f"No published radio for session {key}", stacklevel=2)
     clips = _build_clips(radio, context, path / "audio", meta.get("date_start"),
                          spoiler_free=spoiler_free)
@@ -148,7 +148,10 @@ def _read_session(client, meta, *, verbose, force_refresh=False, audio=True,
             if count < len(clips):
                 warnings.warn(f"Audio available for {count} of {len(clips)} clips", stacklevel=2)
     for clip in clips:
-        if not valid_audio(clip.local_path):
+        if not offline:
+            clip._download_target = clip.local_path
+            clip._session_key = key
+        if index_only or not valid_audio(clip.local_path):
             clip.local_path = None
     events = sorted(context.get("race_control", []), key=lambda row: row.get("date") or "")
     result = Session(*selector, key, meta["meeting_key"], clips, events)

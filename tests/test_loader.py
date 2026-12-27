@@ -141,3 +141,110 @@ def test_cleanup_is_best_effort(provider, caplog):
     with patch.object(cache.CacheManager, "cleanup_stale", side_effect=PermissionError("read only")):
         assert len(load()) == 2
     assert "Could not clean" in caplog.text
+
+
+def test_coverage_and_key_lookup_reuse_index(provider):
+    _, calls = provider
+    result = f1radio.coverage(2024)
+    assert [(x["session_key"], x["clips"]) for x in result] == [(2, 2)]
+    assert calls == ["meetings", "sessions", "team_radio"]
+    calls.clear()
+    assert f1radio.coverage(2024, offline=True) == result
+    with pytest.raises(f1radio.CacheError, match="drivers"):
+        f1radio.load_by_key(2, enrich=False, offline=True)
+    assert calls == []
+    session = f1radio.load_by_key(2, enrich=False)
+    assert calls == ["drivers"]
+    assert f1radio.load_by_key(2, enrich=False, offline=True).clips == session.clips
+    assert calls == ["drivers"]
+
+
+def test_exact_key_rejects_bad_selection(provider):
+    _, calls = provider
+    for invalid in (0, -1, False, "2"):
+        with pytest.raises(ValueError):
+            f1radio.load_by_key(invalid)
+    with pytest.raises(f1radio.CacheError):
+        f1radio.load_by_key(99, offline=True)
+    with pytest.raises(ValueError):
+        f1radio.load_by_key(2, offline=True, force_refresh=True)
+    assert not calls
+    with pytest.raises(ValueError, match="active"):
+        f1radio.load_by_key(99)
+    assert calls == ["sessions"]
+
+
+def test_coverage_distinguishes_missing_error_and_future(provider):
+    data, calls = provider
+    data["team_radio"] = f1radio.APIError(503)
+    assert f1radio.coverage(2024)[0]["clips"] is None
+    data["team_radio"] = f1radio.APIError(429)
+    with pytest.raises(f1radio.APIError):
+        f1radio.coverage(2024)
+    data["team_radio"] = []
+    assert f1radio.coverage(2024)[0]["clips"] == 0
+    data["sessions"][1]["date_end"] = "2099-01-01T00:00:00Z"
+    calls.clear()
+    assert f1radio.coverage(2024)[0]["status"] == "not historical"
+    assert calls == ["meetings", "sessions"]
+
+
+def test_lazy_download_only_one_recording(provider):
+    def download(self, url, dest):
+        Path(dest).write_bytes((bytes.fromhex("fffb9000") + bytes(413)) * 2)
+        return True
+
+    session = f1radio.load_by_key(2)
+    assert session.summary()["local_audio"] == 0
+    with patch.object(OpenF1Client, "download_file", autospec=True, side_effect=download) as fetch:
+        clip = session.clips[0]
+        target = clip.download()
+        assert target == clip.local_path == clip.download()
+        assert fetch.call_count == 1
+        assert session.summary()["local_audio"] == 1
+    offline = f1radio.load_by_key(2, offline=True)
+    assert offline.clips[0].download() == target
+    with pytest.raises(f1radio.CacheError):
+        offline.clips[1].download()
+    f1radio.clear_cache()
+    with pytest.raises(f1radio.CacheError, match="Reload"):
+        session.clips[1].download()
+
+
+def test_select_and_export(provider, tmp_path):
+    import json
+    session = f1radio.load_by_key(2)
+    first, second = session.clips
+    first.context.pit_stops = ["ABC stopped"]
+    second.context.events = ["YELLOW FLAG"]
+    second.context.overtakes = ["ABC passed DEF"]
+    first.local_path = "/private/clip.mp3"
+    selection = session.select(event="pit", driver=1)
+    assert session.select(event="yellow").clips == session.select(event="overtake").clips == [second]
+    assert selection.clips == [first] and len(session) == 2
+    assert session.summary()["near_pit"] == 1
+    selection.export_json(tmp_path / "test.json", portable=True)
+    row = json.loads((tmp_path / "test.json").read_text())["clips"][0]
+    assert "local_path" not in row and "_download_target" not in row
+    selection.export_csv(tmp_path / "test.csv", portable=True)
+    assert "local_path" not in (tmp_path / "test.csv").read_text()
+
+
+def test_catalog_cli(provider, tmp_path, capsys):
+    import json
+    _, calls = provider
+    main(["coverage", "2024", "--json"])
+    assert json.loads(capsys.readouterr().out)[0]["clips"] == 2
+    main(["info", "--session-key", "2"])
+    assert "ABC" in capsys.readouterr().out
+    calls.clear()
+    dest = tmp_path / "test.json"
+    main(["export", "--session-key", "2", "--offline", "--basic",
+          "--driver", "1", "--output", str(dest)])
+    assert len(json.loads(dest.read_text())["clips"]) == 2
+    assert not calls
+    for selection in (["info"], ["info", "2024", "Canada", "--session-key", "2"],
+                      ["export", "2024", "Canada", "-o", str(dest), "--basic", "--lap", "1"]):
+        with pytest.raises(SystemExit) as error:
+            main(selection)
+        assert error.value.code == 2

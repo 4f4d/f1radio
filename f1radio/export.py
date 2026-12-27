@@ -25,7 +25,14 @@ if TYPE_CHECKING:
     from f1radio.models import Session
 
 
-def export_json(session: "Session", path: str) -> None:
+def _row(clip, portable):
+    row = clip.to_dict()
+    if portable:
+        row.pop("local_path", None)
+    return row
+
+
+def export_json(session: "Session", path: str, *, portable=False) -> None:
     """Export session data to a JSON file.
 
     Output includes session metadata and all clips with full context.
@@ -42,7 +49,7 @@ def export_json(session: "Session", path: str) -> None:
         "total_clips": len(session.clips),
         "drivers": session.drivers,
         "driver_counts": session.driver_counts,
-        "clips": [clip.to_dict() for clip in session.clips],
+        "clips": [_row(clip, portable) for clip in session.clips],
     }
 
     Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -50,7 +57,7 @@ def export_json(session: "Session", path: str) -> None:
         json.dump(data, f, indent=2, default=str, ensure_ascii=False)
 
 
-def export_csv(session: "Session", path: str) -> None:
+def export_csv(session: "Session", path: str, *, portable=False) -> None:
     """Export session data to a CSV file.
 
     Creates a flat table with one row per clip, including all context fields.
@@ -67,7 +74,7 @@ def export_csv(session: "Session", path: str) -> None:
         return
 
     # Get all columns from first clip's dict
-    sample = session.clips[0].to_dict()
+    sample = _row(session.clips[0], portable)
     fieldnames = list(sample.keys())
 
     Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -75,7 +82,7 @@ def export_csv(session: "Session", path: str) -> None:
         writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
         writer.writeheader()
         for clip in session.clips:
-            row = clip.to_dict()
+            row = _row(clip, portable)
             # Flatten lists to semicolon-separated strings for CSV
             for key, value in row.items():
                 if isinstance(value, list):

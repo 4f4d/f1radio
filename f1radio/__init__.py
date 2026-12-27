@@ -25,6 +25,7 @@ from typing import Any, Dict, Optional
 from f1radio._version import __version__
 from f1radio.cache import CacheManager, set_cache_dir, get_cache_dir
 from f1radio.client import stats
+from f1radio.catalog import coverage, load_by_key
 from f1radio.exceptions import (
     F1RadioError, SessionNotFoundError, APIError, CacheError, PlaybackError,
 )
@@ -34,6 +35,8 @@ from f1radio.resolver import resolve_session as _resolve_session
 
 __all__ = [
     "load",
+    "load_by_key",
+    "coverage",
     "clear_cache",
     "cache_info",
     "set_cache_dir",

@@ -16,7 +16,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field, asdict, replace
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -90,6 +90,39 @@ class Clip:
     local_path: Optional[str]
     context: ClipContext = field(default_factory=ClipContext)
 
+    _download_target: Optional[str] = field(default=None, repr=False, compare=False)
+    _session_key: Optional[int] = field(default=None, repr=False, compare=False)
+
+    @property
+    def audio_available(self) -> bool:
+        """Whether this clip has a complete playable local file."""
+        from f1radio.audio import valid_audio
+        return bool(self.local_path and valid_audio(self.local_path))
+
+    def download(self, *, force_refresh: bool = False) -> str:
+        """Fetch just this public recording when authorized by its owner."""
+        from pathlib import Path
+        from f1radio.cache import CacheManager
+        from f1radio.client import OpenF1Client
+        from f1radio.exceptions import CacheError, PlaybackError
+
+        if not force_refresh and self.audio_available:
+            return self.local_path
+        if not self._download_target or not self._session_key:
+            raise CacheError("This offline or imported clip cannot be downloaded")
+        with OpenF1Client() as client:
+            cache = CacheManager(client, session_key=self._session_key)
+            meta = next((item for item in cache.iter_metadata()
+                         if item.get("session_key") == self._session_key), None)
+            if not meta or Path(self._download_target).parent != (
+                cache.get_cache_path(meta["year"], meta["race"], meta["session_type"]) / "audio"
+            ):
+                raise CacheError("The cache changed. Reload the session first.")
+            if not cache.download_mp3(self.recording_url, self._download_target, force_refresh):
+                raise PlaybackError("Recording unavailable. No local file was replaced.")
+        self.local_path = self._download_target
+        return self.local_path
+
     def play(self, block: bool = True) -> None:
         """Play the audio clip. Requires the [playback] extra."""
         from f1radio.playback import play_audio
@@ -133,6 +166,7 @@ class ClipList(list):
         after: Optional[str] = None,
         before: Optional[str] = None,
         lap: Optional[int] = None,
+        event: Optional[str] = None,
     ) -> "ClipList":
         """Filter by driver (code or number), time window, or lap. Returns a new ClipList."""
         from f1radio.utils import parse_time
@@ -157,6 +191,17 @@ class ClipList(list):
         if lap is not None:
             result = [c for c in result if c.lap == lap]
 
+        if event is not None:
+            query = event.strip().casefold()
+            if not query:
+                raise ValueError("Provide an event, pit or overtake filter")
+            result = [
+                c for c in result
+                if any(query in text.casefold() for text in
+                       c.context.events + c.context.overtakes + c.context.pit_stops)
+                or (query in ("overtake", "overtakes") and c.context.overtakes)
+                or (query in ("pit", "pit stop") and c.context.pit_stops)
+            ]
         return ClipList(result)
 
     def __repr__(self) -> str:
@@ -186,7 +231,7 @@ class Session:
 
     @property
     def driver_counts(self) -> Dict[str, int]:
-        """Radio clips per driver, most talkative first."""
+        """Counts of published clips, highest first."""
         counts: Dict[str, int] = {}
         for clip in self.clips:
             counts[clip.driver] = counts.get(clip.driver, 0) + 1
@@ -200,17 +245,32 @@ class Session:
         times = [c.time for c in self.clips]
         return (times[0], times[-1])
 
-    def export_json(self, path: str) -> None:
+    def summary(self) -> Dict[str, Any]:
+        """Count published clips and local files, without contacting the provider."""
+        return {"year": self.year, "race": self.race, "session_type": self.session_type,
+                "session_key": self.session_key, "total_clips": len(self.clips),
+                "driver_counts": self.driver_counts, "time_range": self.time_range,
+                "with_lap": sum(c.lap is not None for c in self.clips),
+                "local_audio": sum(c.audio_available for c in self.clips),
+                "near_pit": sum(bool(c.context.pit_stops) for c in self.clips),
+                "near_overtake": sum(bool(c.context.overtakes) for c in self.clips),
+                "near_race_control": sum(bool(c.context.events) for c in self.clips)}
+
+    def select(self, **filters) -> "Session":
+        """Keep session metadata and export only the clips matching the filters."""
+        return replace(self, clips=self.clips.filter(**filters))
+
+    def export_json(self, path: str, *, portable: bool = False) -> None:
         """Export session data to JSON."""
         from f1radio.export import export_json
 
-        export_json(self, path)
+        export_json(self, path, portable=portable)
 
-    def export_csv(self, path: str) -> None:
+    def export_csv(self, path: str, *, portable: bool = False) -> None:
         """Export session data to CSV."""
         from f1radio.export import export_csv
 
-        export_csv(self, path)
+        export_csv(self, path, portable=portable)
 
     def __len__(self) -> int:
         return len(self.clips)

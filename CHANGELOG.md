@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-27
+
+- Discover historical coverage and load exact OpenF1 session keys without downloading audio.
+- Select clips by nearby event, summarize context, and export subsets without local paths.
+- Check availability and request a single authorized recording on demand.
+
 ## [1.0.4] - 2026-12-27
 
 - Resolve each exact session, including Sprint weekends and cancelled meetings.
