@@ -16,6 +16,7 @@ from typing import Optional
 
 from f1radio.audio import valid_audio
 from f1radio.cache import CACHE_FORMAT_VERSION, CacheManager, get_cache_dir
+from f1radio.clock import ReplayClock
 from f1radio.exceptions import CacheError
 from f1radio.models import Clip, ClipContext, ClipList
 from f1radio.utils import _parse_iso_datetime
@@ -48,6 +49,16 @@ def _timestamp(value):
     ):
         raise ValueError("Expected an ISO timestamp with UTC offset")
     return _parse_iso_datetime(value)
+
+
+def _read_json(path):
+    source = Path(path).expanduser()
+    if not source.is_file() or source.stat().st_size > 8 * 1024 * 1024:
+        raise ValueError("Expected a local timeline JSON file no larger than 8 MiB")
+    try:
+        return json.loads(source.read_text(encoding="utf-8"))
+    except RecursionError as error:
+        raise ValueError("Timeline JSON is nested too deeply") from error
 
 
 def _archive_audio_root(year, race, kind, archive_key):
@@ -127,12 +138,13 @@ class RadioTimeline:
     """UTC-ordered clips and separate lap bookmarks in manifest order."""
 
     def __init__(self, clips, *, year, race, session_type, session_key=None,
-                 archive_key=None, bookmarks=()):
+                 archive_key=None, bookmarks=(), clock=None):
         self.year = year
         self.race = race
         self.session_type = session_type
         self.session_key = session_key
         self.archive_key = archive_key
+        self.clock: Optional[ReplayClock] = clock
         self.bookmarks: list[LapBookmark] = list(bookmarks)
         self.clips = ClipList(sorted(clips, key=lambda c: _parse_iso_datetime(c.date)))
         self._times = [_parse_iso_datetime(c.date) for c in self.clips]
@@ -148,12 +160,10 @@ class RadioTimeline:
     def from_file(cls, path):
         """Read a local manifest without resolving URLs or contacting a provider."""
         source = Path(path).expanduser()
-        if not source.is_file() or source.stat().st_size > 8 * 1024 * 1024:
-            raise ValueError("Expected a local timeline JSON file no larger than 8 MiB")
-        try:
-            data = json.loads(source.read_text(encoding="utf-8"))
-        except RecursionError as error:
-            raise ValueError("Timeline JSON is nested too deeply") from error
+        return cls._from_data(_read_json(source), source.resolve().parent)
+
+    @classmethod
+    def _from_data(cls, data, directory):
         if not isinstance(data, dict) or ("clips" not in data and "bookmarks" not in data):
             raise ValueError("Expected a clips or bookmarks array")
         if not isinstance(data.get("clips", []), list):
@@ -185,7 +195,10 @@ class RadioTimeline:
                 return _archive_audio_root(year, race, kind, archive_key)
             return None
 
-        directory = source.resolve().parent
+        clock = None
+        if "replay_origin" in data or "replay_end" in data:
+            end = _timestamp(data["replay_end"]) if "replay_end" in data else None
+            clock = ReplayClock(_timestamp(data.get("replay_origin")), end)
         clips = ClipList()
         for index, row in enumerate(data.get("clips", [])):
             if not isinstance(row, dict):
@@ -211,6 +224,9 @@ class RadioTimeline:
             note = row.get("note")
             if note is not None and not isinstance(note, str):
                 raise ValueError(f"Clip {index} has invalid note")
+            timing = row.get("timing")
+            if timing not in (None, "event", "audio", "published", "marker", "filename", "calibrated"):
+                raise ValueError(f"Clip {index} has invalid timing")
             sources = row.get("sources", [])
             if not isinstance(sources, list) or any(
                 name not in ("openf1", "f1archive", "local") for name in sources
@@ -223,11 +239,24 @@ class RadioTimeline:
             clips.append(Clip(driver, number, row.get("driver_name") or driver, row.get("team") or "",
                               row.get("time") or stamp.strftime("%H:%M:%S UTC"), date,
                               lap, "", audio, context, note=note, sources=tuple(sources),
-                              archive_id=archive_id))
+                              archive_id=archive_id, timing=timing))
         bookmarks = [_bookmark(row, index, directory, cache_audio_root)
                      for index, row in enumerate(data.get("bookmarks", []))]
         return cls(clips, year=year, race=race, session_type=kind, session_key=key,
-                   archive_key=archive_key, bookmarks=bookmarks)
+                   archive_key=archive_key, bookmarks=bookmarks, clock=clock)
+
+    def visible_at_elapsed(self, seconds: float) -> ClipList:
+        """Use the stored replay clock. Stop at the last frame on overshoot."""
+        if self.clock is None:
+            raise ValueError("Missing replay origin. Run f1radio sync first")
+        when = self.clock.at(seconds)
+        return self.visible_at(min(when, self.clock.end) if self.clock.end else when)
+
+    def post_race(self) -> ClipList:
+        """Return later messages separately, without revealing them on the last lap."""
+        if self.clock is None or self.clock.end is None:
+            raise ValueError("Post-race markers require a replay end time")
+        return ClipList(self.clips[self._cursor(self.clock.end):])
 
     def moments(self, window=0):
         """Group simultaneous markers from different drivers without fetching data."""

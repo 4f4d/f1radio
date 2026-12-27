@@ -214,6 +214,174 @@ def _cmd_analysis(args):
             prefix = " " * len(prefix)
 
 
+def _save_manifest(path, data):
+    from f1radio.cache import _atomic_json
+
+    target = Path(path).expanduser()
+    if target.suffix.lower() != ".json":
+        raise ValueError("Choose a .json output file")
+    if target.exists() or target.is_symlink():
+        raise ValueError("Choose a new output file to preserve the existing file")
+    if len(json.dumps(data, indent=2, allow_nan=False).encode()) > 8 * 1024 * 1024:
+        raise ValueError("Timeline exceeds 8 MiB. Export a smaller selection")
+    _atomic_json(target, data, indent=2)
+    print(f"Saved {_text(target)}")
+
+
+def _cmd_cues(args):
+    from f1radio.cues import CueSheet
+    from f1radio.replay import _timestamp
+
+    if args.file:
+        if args.year is not None or args.race is not None:
+            raise ValueError("Use --file on its own instead of YEAR RACE")
+        sheet = CueSheet.from_file(args.file)
+    elif args.year is not None and args.race:
+        sheet = CueSheet.builtin(args.year, args.race)
+    else:
+        raise ValueError("Supply YEAR RACE or --file SHEET.json")
+    if args.at is not None:
+        sheet = sheet.through(_timestamp(args.at))
+    if args.output:
+        _save_manifest(args.output, sheet.timeline_dict())
+    elif args.json:
+        print(json.dumps(sheet.to_dict(), allow_nan=False))
+    elif args.open is not None:
+        import webbrowser
+
+        if not 1 <= args.open <= len(sheet.cues):
+            raise ValueError("Choose a visible reference number starting at 1")
+        url = sheet.cues[args.open - 1].link
+        if not webbrowser.open(url):
+            raise ValueError(f"No browser available. Open {url}")
+    else:
+        print(f"{sheet.year} {_text(sheet.race)} ({sheet.session_type}) | "
+              f"{len(sheet.cues)} video references")
+        print("Event times mark race events. Lap ranges have no exact UTC time.")
+        for i, cue in enumerate(sheet.cues, 1):
+            print(f"{i:>3}  {cue.driver:<5}  Lap {cue.lap_label:<5}  {cue.confidence:<5}  "
+                  f"{cue.date or '-'}  {cue.note}\n     {cue.link}")
+
+
+def _cmd_timing(args):
+    from f1radio.timing import load_timing
+
+    timing = load_timing(args.year, args.race, offline=args.offline, force=args.force)
+    finishes = {driver: stamp.isoformat() for driver, stamp in
+                sorted(timing.finish_times.items(), key=lambda item: item[1])}
+    result = dict(year=timing.year, race=timing.race, session_key=timing.session_key,
+                  session_type="Race", replay_origin=timing.origin.isoformat(),
+                  replay_end=timing.end.isoformat(), utc_offset_seconds=int(timing.utc_offset.total_seconds()),
+                  finish_times=finishes)
+    if args.events:
+        result["events"] = [dict(date=e.date.isoformat(), lap=e.lap, message=e.message)
+                            for e in timing.events]
+    if args.json:
+        print(json.dumps(result, allow_nan=False))
+        return
+    print(f"{timing.year} {timing.race} | TracingInsights | Race #{timing.session_key}")
+    print(f"First lap starts  {timing.origin.isoformat()}\nLast crossing     {timing.end.isoformat()}")
+    print(f"{len(finishes)} finish references")
+    for driver, stamp in finishes.items():
+        print(f"  {driver}  {stamp}")
+    for event in result.get("events", []):
+        print(f"  {event['date']}  Lap {event['lap'] or '-'}  {_text(event['message'])}")
+
+
+def _offset(value):
+    import re
+    from datetime import timedelta
+
+    match = re.fullmatch(r"([+-])([0-9]{2}):([0-5][0-9])", value)
+    if not match:
+        raise ValueError("Use a circuit UTC offset such as +05:30 or --utc-offset=-04:00")
+    delta = timedelta(hours=int(match[2]), minutes=int(match[3]))
+    if delta > timedelta(hours=14):
+        raise ValueError("Circuit UTC offset must be within 14 hours")
+    return -delta if match[1] == "-" else delta
+
+
+def _cmd_sync(args):
+    from f1radio.clock import RecordingCalibration
+    from f1radio.replay import _timestamp
+    from f1radio.sync import sync_timeline
+
+    calibration = None
+    if args.anchor:
+        anchors = []
+        for item in args.anchor:
+            seconds, sep, utc = item.partition("=")
+            if not sep:
+                raise ValueError("Use --anchor MEDIA_SECONDS=ISO_TIME")
+            anchors.append((float(seconds), _timestamp(utc)))
+        calibration = RecordingCalibration.from_anchors(
+            anchors, tolerance=1.0 if args.tolerance is None else args.tolerance)
+    elif args.tolerance is not None:
+        raise ValueError("--tolerance requires recording anchors")
+    if args.keep_audio and (not args.output or Path(args.output).expanduser().resolve().parent
+                            != Path(args.file).expanduser().resolve().parent):
+        raise ValueError("--keep-audio requires a new output beside the input file")
+    data = sync_timeline(
+        args.file, origin=_timestamp(args.origin) if args.origin is not None else None,
+        end=_timestamp(args.end) if args.end is not None else None,
+        utc_offset=_offset(args.utc_offset) if args.utc_offset is not None else None,
+        calibration=calibration, tracinginsights=args.tracinginsights,
+        offline=args.offline, keep_audio=args.keep_audio)
+    if args.json:
+        print(json.dumps(data, allow_nan=False))
+        return
+    if args.output:
+        _save_manifest(args.output, data)
+    print(f"{data['year']} {_text(data['race'])} | Replay origin {data['replay_origin']}")
+    if calibration:
+        print(f"UTC seconds per media second {calibration.rate:.6f}  "
+              f"Max check error {calibration.max_error:.6f}s")
+    print("ELAPSED (s)  PHASE  DRIVER  LAP  TIMING      UTC")
+    for clip in data["clips"]:
+        delta = clip.get("date_minus_filename_seconds")
+        difference = "" if delta is None else f"  date minus filename {delta:+.3f}s"
+        print(f"{clip['elapsed_seconds']:>11.3f}  {clip['phase']:<5}  {_text(clip['driver']):<6}  "
+              f"{str(clip.get('lap', '-')):>3}  {clip['timing']:<10}  {clip['date']}{difference}")
+    if data["bookmarks"]:
+        print(f"{len(data['bookmarks'])} separate lap bookmarks")
+
+
+def _sync_commands(subparsers):
+    cues = subparsers.add_parser("cues", help="Inspect official video references or a community sheet")
+    cues.add_argument("year", type=int, nargs="?")
+    cues.add_argument("race", nargs="?")
+    cues.add_argument("--file", help="Local community sheet instead of YEAR RACE")
+    cues.add_argument("--at", help="Exclude untimed and later references at this ISO cutoff")
+    action = cues.add_mutually_exclusive_group()
+    action.add_argument("--json", action="store_true", help="Print an editable community sheet")
+    action.add_argument("-o", "--output", help="Save a new replay timeline JSON file")
+    action.add_argument("--open", type=int, metavar="N", help="Open visible reference N on YouTube")
+
+    timing = subparsers.add_parser("timing", help="Get 2026 Race timing from TracingInsights")
+    timing.add_argument("year", type=int)
+    timing.add_argument("race")
+    timing.add_argument("--events", action="store_true", help="Include race control messages")
+    timing.add_argument("--json", action="store_true")
+    mode = timing.add_mutually_exclusive_group()
+    mode.add_argument("--offline", action="store_true", help="Use cached timing only")
+    mode.add_argument("--force", action="store_true", help="Refresh cached timing")
+
+    sync = subparsers.add_parser("sync", help="Align a local timeline with the replay clock")
+    sync.add_argument("file")
+    sync.add_argument("--origin", help="Actual first replay frame, ISO time with UTC offset")
+    sync.add_argument("--end", help="Final replay frame, ISO time with UTC offset")
+    sync.add_argument("--utc-offset", help="Circuit offset for filenames, e.g. --utc-offset=-04:00")
+    sync.add_argument("--tracinginsights", action="store_true", help="Use independent 2026 Race timing")
+    sync.add_argument("--offline", action="store_true", help="Never fetch missing timing")
+    sync.add_argument("--anchor", action="append", metavar="SECONDS=ISO_TIME",
+                      help="Repeat at least three times for an uncut recording")
+    sync.add_argument("--tolerance", type=float, help="Maximum interior anchor error in seconds (default 1)")
+    sync.add_argument("--keep-audio", action="store_true", help="Preserve valid relative MP3 paths beside input")
+    result = sync.add_mutually_exclusive_group()
+    result.add_argument("-o", "--output", help="Save a new replay timeline JSON file")
+    result.add_argument("--json", action="store_true", help="Print the portable replay timeline")
+
+
 def _cmd_timeline(args):
     from f1radio.replay import RadioTimeline, _timestamp
 
@@ -229,7 +397,12 @@ def _cmd_timeline(args):
         if args.play is not None:
             data.bookmarks[args.play - 1].play()
         return
-    clips = data.clips if args.at is None else data.visible_at(_timestamp(args.at))
+    if args.elapsed is not None:
+        clips = data.visible_at_elapsed(args.elapsed)
+    elif args.post_race:
+        clips = data.post_race()
+    else:
+        clips = data.clips if args.at is None else data.visible_at(_timestamp(args.at))
     if args.play is not None and not 1 <= args.play <= len(clips):
         raise ValueError("Choose a visible clip number starting at 1")
     print(f"{data.year} {_text(data.race)} ({_text(data.session_type)}) | {len(clips)} visible clips")
@@ -242,6 +415,8 @@ def _cmd_timeline(args):
                       f"P{ctx.position}" if ctx.position is not None else None,
                       ctx.compound, ctx.gap_to_leader]
             label = "  ".join([f"{index:>3}", label] + [_text(x) for x in fields if x])
+            if clip.timing:
+                label += f"  {clip.timing}"
             if clip.sources:
                 label += "  [" + ", ".join(clip.sources) + "]"
         if clip.note:
@@ -252,7 +427,7 @@ def _cmd_timeline(args):
                 print(f"      {_text(event)}")
     if args.play is not None:
         clips[args.play - 1].play()
-    if data.bookmarks and args.at is None:
+    if data.bookmarks and args.at is None and args.elapsed is None and not args.post_race:
         print(f"{len(data.bookmarks)} separate lap bookmarks. Use --bookmarks to view them.")
 
 
@@ -389,6 +564,10 @@ def main(argv: list[str] | None = None) -> None:
     timeline.add_argument("--details", action="store_true", help="Show clip numbers and saved race context")
     timeline.add_argument("--play", type=int, metavar="N", help="Play visible clip or bookmark N (1-based)")
 
+    scope.add_argument("--elapsed", type=float, metavar="SECONDS", help="Show through this replay frame")
+    scope.add_argument("--post-race", action="store_true", help="Only show markers after the final frame")
+    _sync_commands(subparsers)
+
     # cache
     cache_parser = subparsers.add_parser(
         "cache",
@@ -427,8 +606,9 @@ def main(argv: list[str] | None = None) -> None:
         _cmd_download(args)
     elif args.command == "info":
         _cmd_info(args)
-    elif args.command in ("coverage", "export", "highlights", "moments", "sources"):
-        commands = {"coverage": _cmd_coverage, "export": _cmd_export, "sources": _cmd_sources,
+    elif args.command in ("coverage", "export", "highlights", "moments", "sources", "cues", "timing", "sync"):
+        commands = {"cues": _cmd_cues, "timing": _cmd_timing, "sync": _cmd_sync,
+                    "coverage": _cmd_coverage, "export": _cmd_export, "sources": _cmd_sources,
                     "highlights": _cmd_analysis, "moments": _cmd_analysis}
         try:
             commands[args.command](args)

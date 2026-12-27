@@ -98,6 +98,7 @@ class Clip:
     note: Optional[str] = None
     _archive_key: Optional[str] = field(default=None, repr=False, compare=False)
     _mirror_url: Optional[str] = field(default=None, repr=False, compare=False)
+    timing: Optional[str] = None
 
     @property
     def audio_available(self) -> bool:
@@ -163,6 +164,8 @@ class Clip:
             d["archive_id"] = self.archive_id
         if self.note is not None:
             d["note"] = self.note
+        if self.timing is not None:
+            d["timing"] = self.timing
         # Flatten context into the dict
         ctx = self.context.to_dict()
         for key, value in ctx.items():
