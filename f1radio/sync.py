@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 from f1radio.clock import RecordingCalibration, ReplayClock, filename_utc
-from f1radio.cues import Cue
+from f1radio.recording import Segment
 from f1radio.replay import RadioTimeline, _read_json, _timestamp
 from f1radio.timing import RaceTiming, load_timing, resolve_race
 from f1radio.utils import resolve_session_type
@@ -33,9 +33,16 @@ def _prepare(row, offset, calibration):
         raise ValueError("Expected a clip object")
     if "date" in row:
         _timestamp(row["date"])
+    if "recording_end_seconds" in row:
+        if "recording_seconds" not in row or "segment" in row:
+            raise ValueError("Provide recording_seconds and recording_end_seconds together")
+        row["segment"] = Segment(row["recording_seconds"], row["recording_end_seconds"]).to_dict()
     if "recording_seconds" in row:
         if calibration is None or "date" in row or "filename" in row:
             raise ValueError("recording_seconds needs anchors and no other timestamp")
+        if "segment" in row and (not isinstance(row["segment"], dict)
+                                 or row["segment"].get("start_seconds") != row["recording_seconds"]):
+            raise ValueError("Calibrated segment start must match recording_seconds")
         row["date"] = calibration.at(row["recording_seconds"]).isoformat()
         row["timing"] = "calibrated"
     if "filename" not in row and "date" not in row and isinstance(row.get("local_path"), str):
@@ -98,15 +105,6 @@ def _marker(clip, row, directory, keep_audio, clock, timing):
                 result.setdefault("reported_lap", clip.lap)
             result["lap"] = lap
             result["context_lap_number"] = lap
-    if "reference" in row:
-        try:
-            cue = Cue(**row["reference"])
-        except TypeError as error:
-            raise ValueError("Invalid video reference") from error
-        if (not cue.date or _timestamp(cue.date) != when or cue.driver != clip.driver
-                or cue.confidence != clip.timing):
-            raise ValueError("Video reference and marker disagree")
-        result["reference"] = cue.to_dict()
     if "filename_utc" in row:
         other = _timestamp(row["filename_utc"])
         result["filename_utc"] = other.isoformat()
@@ -174,6 +172,13 @@ def sync_timeline(path, *, origin: Optional[datetime] = None, end: Optional[date
     result = dict(year=timeline.year, race=timeline.race, session_type=timeline.session_type,
                   session_key=timeline.session_key, replay_origin=clock.origin.isoformat(),
                   clips=markers, bookmarks=bookmarks)
+    if "bookmark_references" in data:
+        result["bookmark_references"] = data["bookmark_references"]
+    if timeline.recording:
+        result["recording"] = timeline.recording.portable()
+        if keep_audio and timeline.recording.path:
+            result["recording"]["local_path"] = Path(timeline.recording.path).relative_to(
+                source.parent).as_posix()
     if timeline.archive_key:
         result["archive_key"] = timeline.archive_key
     if clock.end is not None:

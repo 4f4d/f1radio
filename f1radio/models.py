@@ -21,6 +21,8 @@ from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from f1radio.highlights import Highlight, RadioMoment
+    from f1radio.cues import Cue
+    from f1radio.recording import Recording, Segment
 
 
 @dataclass
@@ -99,11 +101,21 @@ class Clip:
     _archive_key: Optional[str] = field(default=None, repr=False, compare=False)
     _mirror_url: Optional[str] = field(default=None, repr=False, compare=False)
     timing: Optional[str] = None
+    reference: Optional[Cue] = None
+    segment: Optional[Segment] = None
+    _recording: Optional[Recording] = field(default=None, repr=False, compare=False)
+
+    @property
+    def recording_path(self) -> Optional[str]:
+        """Only a matching local file can supply a bounded segment."""
+        return self._recording.path if self.segment and self._recording else None
 
     @property
     def audio_available(self) -> bool:
         """Whether this clip has a complete playable local file."""
         from f1radio.audio import valid_audio
+        if self.segment:
+            return self.recording_path is not None
         return bool(self.local_path and valid_audio(self.local_path))
 
     def download(self, *, force_refresh: bool = False) -> str:
@@ -113,6 +125,8 @@ class Clip:
         from f1radio.client import OpenF1Client
         from f1radio.exceptions import CacheError, PlaybackError
 
+        if self.segment:
+            raise CacheError("A recording segment cannot be downloaded")
         if not force_refresh and self.audio_available:
             return self.local_path
         if not self._download_target or not (self._session_key or self._archive_key):
@@ -137,7 +151,14 @@ class Clip:
         """Play the audio clip. Requires the [playback] extra."""
         from pathlib import Path
         from f1radio.exceptions import PlaybackError
-        from f1radio.playback import play_audio
+        from f1radio.playback import play_audio, play_segment
+
+        if self.segment:
+            path = self.recording_path
+            if not path:
+                raise PlaybackError("No matching recording for this segment. Use f1radio attach")
+            play_segment(path, self.segment.start_seconds, self.segment.end_seconds, block=block)
+            return
 
         if not self.local_path or not Path(self.local_path).is_file():
             raise FileNotFoundError("No local audio for this marker. Attach a local MP3 first.")
@@ -166,6 +187,10 @@ class Clip:
             d["note"] = self.note
         if self.timing is not None:
             d["timing"] = self.timing
+        if self.reference:
+            d["reference"] = self.reference.to_dict()
+        if self.segment:
+            d["segment"] = self.segment.to_dict()
         # Flatten context into the dict
         ctx = self.context.to_dict()
         for key, value in ctx.items():

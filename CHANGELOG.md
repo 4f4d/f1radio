@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-28
+
+- Audit Race Replay caches and timelines with `verify`. Build a separate timeline with `import-cache` using local metadata, optional F1Archive matching or a declared filename offset. Retain simultaneous clips and report missing, ambiguous or corrupt files.
+- Attach multiple bounded segments of one authorized MP3 with `attach`. Check the recording's SHA-256 and duration before playback. Terminal segments use optional `ffplay`.
+- Export metadata with `share` and rebind the same edition locally. Preserve validated video references, separate lap bookmarks and calibrated segment positions across replay exports.
+- No new Python dependencies, bundled recordings or changes to the cache format.
+
 ## [1.5.0] - 2026-12-28
 
 - Inspect, validate and export community video references with `cues`. The four built-in 2026 races contain eight timed event references and two lap bookmarks.

@@ -382,6 +382,36 @@ def _sync_commands(subparsers):
     result.add_argument("--json", action="store_true", help="Print the portable replay timeline")
 
 
+def _cmd_attach(args):
+    from f1radio.recording import Segment, attach_recording
+
+    segments = {}
+    for item in args.segment or ():
+        try:
+            number, positions = item.split("=", 1)
+            start, end = positions.split(":")
+            index = int(number)
+            segment = Segment(float(start), float(end))
+        except ValueError as error:
+            raise ValueError("Use --segment N=START:END with increasing media seconds") from error
+        if index in segments:
+            raise ValueError(f"Duplicate segment for clip {index}")
+        segments[index] = segment
+    audio = Path(args.audio).expanduser()
+    target = (Path(args.output).expanduser() if args.output else
+              audio.parent / (Path(args.file).stem + "-attached.json"))
+    data = attach_recording(args.file, audio, segments=segments, directory=target.resolve().parent)
+    _save_manifest(target, data)
+
+
+def _cmd_share(args):
+    from f1radio.replay import RadioTimeline
+
+    timeline = RadioTimeline.from_file(args.file)
+    _save_manifest(args.output, timeline.portable_dict())
+    print("No audio paths included. Review notes and context before sharing.")
+
+
 def _cmd_timeline(args):
     from f1radio.replay import RadioTimeline, _timestamp
 
@@ -407,7 +437,10 @@ def _cmd_timeline(args):
         raise ValueError("Choose a visible clip number starting at 1")
     print(f"{data.year} {_text(data.race)} ({_text(data.session_type)}) | {len(clips)} visible clips")
     for index, clip in enumerate(clips, start=1):
-        status = "local audio" if clip.local_path else "marker"
+        if clip.segment:
+            status = "local segment" if clip.recording_path else "unbound segment"
+        else:
+            status = "local audio" if clip.local_path else "marker"
         label = f"{clip.date}  {_text(clip.driver)}  {status}"
         if args.details:
             ctx = clip.context
@@ -415,6 +448,8 @@ def _cmd_timeline(args):
                       f"P{ctx.position}" if ctx.position is not None else None,
                       ctx.compound, ctx.gap_to_leader]
             label = "  ".join([f"{index:>3}", label] + [_text(x) for x in fields if x])
+            if clip.segment:
+                label += f"  {clip.segment.start_seconds:g}–{clip.segment.end_seconds:g}s"
             if clip.timing:
                 label += f"  {clip.timing}"
             if clip.sources:
@@ -567,6 +602,20 @@ def main(argv: list[str] | None = None) -> None:
     scope.add_argument("--elapsed", type=float, metavar="SECONDS", help="Show through this replay frame")
     scope.add_argument("--post-race", action="store_true", help="Only show markers after the final frame")
     _sync_commands(subparsers)
+    from f1radio.local_cache import register_commands
+    register_commands(subparsers)
+
+    attach = subparsers.add_parser("attach", help="Bind a local MP3 to independent replay segments")
+    attach.add_argument("file", help="Timeline or shared segment sheet")
+    attach.add_argument("--audio", required=True, help="Your local recording (MP3)")
+    attach.add_argument("--segment", action="append", metavar="N=START:END",
+                        help="Clip number in UTC order and media seconds, repeat for more clips")
+    attach.add_argument("-o", "--output", help="New JSON beside the recording (default FILE-attached.json)")
+    attach.set_defaults(func=_cmd_attach)
+    share = subparsers.add_parser("share", help="Write a portable timing sheet without local audio paths")
+    share.add_argument("file")
+    share.add_argument("-o", "--output", required=True, help="New JSON file for review")
+    share.set_defaults(func=_cmd_share)
 
     # cache
     cache_parser = subparsers.add_parser(
@@ -602,7 +651,12 @@ def main(argv: list[str] | None = None) -> None:
         parser.print_help()
         sys.exit(0)
 
-    if args.command == "download":
+    if hasattr(args, "func"):
+        try:
+            args.func(args)
+        except Exception as error:
+            parser.exit(1, f"Error: {_text(error)}\n")
+    elif args.command == "download":
         _cmd_download(args)
     elif args.command == "info":
         _cmd_info(args)

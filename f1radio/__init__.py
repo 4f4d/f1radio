@@ -35,6 +35,7 @@ from f1radio.providers import sources
 from f1radio.replay import LapBookmark, RadioTimeline
 from f1radio.clock import ReplayClock, RecordingCalibration, filename_utc
 from f1radio.cues import Cue, CueSheet
+from f1radio.recording import Segment, attach_recording
 from f1radio.sync import sync_timeline
 from f1radio.timing import RaceTiming, TimingEvent, load_timing
 from f1radio.resolver import resolve_session as _resolve_session
@@ -57,6 +58,8 @@ __all__ = [
     "filename_utc",
     "Cue",
     "CueSheet",
+    "Segment",
+    "attach_recording",
     "sync_timeline",
     "load_timing",
     "RaceTiming",

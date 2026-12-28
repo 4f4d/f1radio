@@ -26,6 +26,21 @@ The built-in list works offline. The optional [TracingInsights](https://github.c
 
 See the [synchronization guide](https://github.com/4f4d/f1radio/blob/main/docs/synchronization.md) for community sheets, recording calibration, driver laps, post-race messages and the Python replay clock.
 
+## Play local radio without a provider
+
+Check an existing Race Replay cache with `f1radio verify computed_data/radio_cache`. Use [import-cache](https://github.com/4f4d/f1radio/blob/main/docs/cache-import.md) to build a new timeline from validated MP3s. A saved index can repair timestamps offline. Only an explicit `--f1archive` lookup contacts the archive.
+
+For one long MP3, mark each exchange separately. The example below assumes you already have a recording you can use and have measured the first exchange at 12.5–16 seconds in that file.
+
+```sh
+f1radio attach japan-replay.json --audio session.mp3 --segment 1=12.5:16 -o playable.json
+f1radio verify playable.json
+f1radio timeline playable.json --elapsed 2048.921 --details --play 1
+f1radio share playable.json -o positions.json
+```
+
+Segment playback in the terminal uses the free `ffplay` executable. Other commands work without it. The [recording guide](https://github.com/4f4d/f1radio/blob/main/docs/local-recordings.md) covers calibration, edition checks and rebinding a shared sheet. No audio is included in the package or the shared JSON. The four built-in recap links remain references.
+
 ## Choose a radio source
 
 ```sh

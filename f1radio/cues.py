@@ -147,7 +147,7 @@ class CueSheet:
 
     def timeline_dict(self):
         """Convert to 1.4-compatible markers. Untimed laps stay out of replay."""
-        clips, bookmarks = [], []
+        clips, bookmarks, references = [], [], []
         for cue in self.cues:
             label = {"event": "Event time only", "audio": "Reported audio time",
                      "lap": "Lap " + cue.lap_label}[cue.confidence]
@@ -158,7 +158,12 @@ class CueSheet:
                                   reference=cue.to_dict()))
             else:
                 bookmarks.append(row)
-        return dict(self._identity(), clips=clips, bookmarks=bookmarks)
+                references.append(cue.to_dict())
+        result = dict(self._identity(), clips=clips, bookmarks=bookmarks)
+        if references:
+            # The 1.4 bookmark reader strictly checks each row's keys.
+            result["bookmark_references"] = references
+        return result
 
 
 # Public caption offsets refer to edited F1 Radio Rewind segments. The UTC

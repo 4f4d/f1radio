@@ -136,6 +136,14 @@ def resolve_archive(metas: list[dict], race: str, kind: str) -> dict:
     raise error
 
 
+def _require_whole_clip(data: dict) -> None:
+    """Do not discard playback boundaries when matching standalone MP3s."""
+    if data.keys() & {"recording", "recording_path", "recording_seconds", "recording_end_seconds",
+                      "segment", "segments",
+                      "start_seconds", "end_seconds"}:
+        raise ValueError("Cache import requires whole clips. Use f1radio attach for recording segments")
+
+
 def _record(row: dict, path: str, year: int) -> dict:
     driver = row.get("driver")
     ident = row.get("id")
@@ -229,7 +237,7 @@ class ArchiveClient:
         _year(year)
         return _season(self._get(f"seasons/{year}"), year)
 
-    def radio(self, meta: dict) -> list[dict]:
+    def radio(self, meta: dict, *, include_size: bool = False) -> list[dict]:
         # Validate cached identifiers again before using them in a request.
         year = meta.get("year")
         _year(year)
@@ -246,7 +254,14 @@ class ArchiveClient:
             raise ArchiveError(200, "Invalid or non-historical session")
         path = f"{year}/{event}/{session}"
         rows = _rows(self._get(f"sessions/{path}/radio"))
-        return [_record(row, path, year) for row in rows]
+        records = [_record(row, path, year) for row in rows]
+        if include_size:
+            # Local cache matching needs this additional check. Keep persisted
+            # provider records compatible with valid_cached_rows by default.
+            for record, row in zip(records, rows):
+                _require_whole_clip(row)
+                record["bytes"] = row.get("bytes")
+        return records
 
     def close(self) -> None:
         self._session.close()

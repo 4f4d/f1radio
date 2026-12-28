@@ -12,14 +12,18 @@ from dataclasses import dataclass, fields
 from datetime import datetime, timezone
 from functools import cache
 from pathlib import Path
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 
 from f1radio.audio import valid_audio
 from f1radio.cache import CACHE_FORMAT_VERSION, CacheManager, get_cache_dir
 from f1radio.clock import ReplayClock
 from f1radio.exceptions import CacheError
 from f1radio.models import Clip, ClipContext, ClipList
+from f1radio.recording import Recording, Segment, reject_whole_recording
 from f1radio.utils import _parse_iso_datetime
+
+if TYPE_CHECKING:
+    from f1radio.cues import Cue
 
 
 def _context(row, index):
@@ -97,6 +101,20 @@ def _local_audio(value, directory, cache_audio_root):
         return None
 
 
+def _reference(value, driver, lap, when=None, timing="lap"):
+    from f1radio.cues import Cue
+
+    try:
+        cue = Cue(**value)
+    except TypeError as error:
+        raise ValueError("Invalid video reference") from error
+    if ((lap is not None and type(lap) is not int) or cue.driver != driver or cue.confidence != timing
+            or (cue.date and _timestamp(cue.date) != when)
+            or (lap is not None and not cue.lap <= lap <= (cue.lap_end or cue.lap))):
+        raise ValueError("Video reference and marker disagree")
+    return cue
+
+
 @dataclass(frozen=True)
 class LapBookmark:
     """A local lap reference with no known replay time."""
@@ -105,6 +123,7 @@ class LapBookmark:
     lap: int
     note: str
     local_path: Optional[str] = None
+    reference: Optional[Cue] = None
 
     @property
     def audio_available(self) -> bool:
@@ -122,7 +141,7 @@ class LapBookmark:
         play_audio(self.local_path, block=block)
 
 
-def _bookmark(row, index, directory, cache_audio_root):
+def _bookmark(row, index, directory, cache_audio_root, reference):
     if not isinstance(row, dict) or row.keys() - {"driver", "lap", "note", "local_path"}:
         raise ValueError(f"Bookmark {index} accepts only driver, lap, note and local_path")
     for name in ("driver", "note"):
@@ -131,20 +150,23 @@ def _bookmark(row, index, directory, cache_audio_root):
     if type(row.get("lap")) is not int or row["lap"] <= 0:
         raise ValueError(f"Bookmark {index} requires a positive lap number")
     return LapBookmark(row["driver"], row["lap"], row["note"],
-                       _local_audio(row.get("local_path"), directory, cache_audio_root))
+                       _local_audio(row.get("local_path"), directory, cache_audio_root),
+                       _reference(reference, row["driver"], row["lap"]) if reference is not None else None)
 
 
 class RadioTimeline:
     """UTC-ordered clips and separate lap bookmarks in manifest order."""
 
     def __init__(self, clips, *, year, race, session_type, session_key=None,
-                 archive_key=None, bookmarks=(), clock=None):
+                 archive_key=None, bookmarks=(), clock=None, recording=None, recording_issue=None):
         self.year = year
         self.race = race
         self.session_type = session_type
         self.session_key = session_key
         self.archive_key = archive_key
         self.clock: Optional[ReplayClock] = clock
+        self.recording: Optional[Recording] = recording
+        self.recording_issue: Optional[str] = recording_issue
         self.bookmarks: list[LapBookmark] = list(bookmarks)
         self.clips = ClipList(sorted(clips, key=lambda c: _parse_iso_datetime(c.date)))
         self._times = [_parse_iso_datetime(c.date) for c in self.clips]
@@ -199,6 +221,9 @@ class RadioTimeline:
         if "replay_origin" in data or "replay_end" in data:
             end = _timestamp(data["replay_end"]) if "replay_end" in data else None
             clock = ReplayClock(_timestamp(data.get("replay_origin")), end)
+        recording = issue = None
+        if "recording" in data:
+            recording, issue = Recording.read(data["recording"], directory)
         clips = ClipList()
         for index, row in enumerate(data.get("clips", [])):
             if not isinstance(row, dict):
@@ -235,15 +260,70 @@ class RadioTimeline:
             archive_id = row.get("archive_id")
             if archive_id is not None and (type(archive_id) is not int or archive_id <= 0):
                 raise ValueError(f"Clip {index} has invalid archive_id")
+            reference = None
+            if "reference" in row:
+                reference = _reference(row["reference"], driver, row.get("reported_lap", lap),
+                                       stamp, timing)
+            segment = None
+            if "segment" in row:
+                try:
+                    segment = Segment(**row["segment"])
+                except TypeError as error:
+                    raise ValueError(f"Clip {index} has an invalid segment") from error
+                if row.get("local_path") is not None:
+                    raise ValueError("Choose either a bounded segment or an individual MP3")
+                if recording and segment.end_seconds > recording.duration_seconds:
+                    raise ValueError("Segment ends beyond the recording duration")
             audio = _local_audio(row.get("local_path"), directory, cache_audio_root)
             clips.append(Clip(driver, number, row.get("driver_name") or driver, row.get("team") or "",
                               row.get("time") or stamp.strftime("%H:%M:%S UTC"), date,
                               lap, "", audio, context, note=note, sources=tuple(sources),
-                              archive_id=archive_id, timing=timing))
-        bookmarks = [_bookmark(row, index, directory, cache_audio_root)
-                     for index, row in enumerate(data.get("bookmarks", []))]
+                              archive_id=archive_id, timing=timing, reference=reference,
+                              segment=segment, _recording=recording if segment else None))
+        if recording and not any(c.segment for c in clips):
+            raise ValueError("A recording needs at least one segment")
+        rows = data.get("bookmarks", [])
+        refs = data.get("bookmark_references", [None] * len(rows))
+        if not isinstance(refs, list) or len(refs) != len(rows):
+            raise ValueError("Expected one reference per bookmark")
+        bookmarks = [_bookmark(row, index, directory, cache_audio_root, refs[index])
+                     for index, row in enumerate(rows)]
+        if recording:
+            reject_whole_recording(data["recording"], directory, [*clips, *bookmarks])
+        references = tuple(c.reference for c in [*clips, *bookmarks] if c.reference)
+        if references:
+            from f1radio.cues import CueSheet
+            CueSheet(year, race, kind, references, key)
         return cls(clips, year=year, race=race, session_type=kind, session_key=key,
-                   archive_key=archive_key, bookmarks=bookmarks, clock=clock)
+                   archive_key=archive_key, bookmarks=bookmarks, clock=clock,
+                   recording=recording, recording_issue=issue)
+
+    def portable_dict(self) -> dict:
+        """Share only known timeline fields. Never include a local binding or download URL."""
+        result = dict(year=self.year, race=self.race, session_type=self.session_type,
+                      session_key=self.session_key, clips=[], bookmarks=[])
+        if self.archive_key:
+            result["archive_key"] = self.archive_key
+        if self.clock:
+            result["replay_origin"] = self.clock.origin.isoformat()
+            if self.clock.end:
+                result["replay_end"] = self.clock.end.isoformat()
+        for clip in self.clips:
+            row = clip.to_dict()
+            row.pop("local_path")
+            row.pop("recording_url")
+            if clip.reference and clip.lap != clip.reference.lap:
+                row["reported_lap"] = clip.reference.lap
+            result["clips"].append({k: v for k, v in row.items() if v not in (None, "", [])})
+        for item in self.bookmarks:
+            result["bookmarks"].append(dict(driver=item.driver, lap=item.lap, note=item.note))
+        if any(b.reference for b in self.bookmarks):
+            result["bookmark_references"] = [
+                b.reference.to_dict() if b.reference else None for b in self.bookmarks
+            ]
+        if self.recording:
+            result["recording"] = self.recording.portable()
+        return result
 
     def visible_at_elapsed(self, seconds: float) -> ClipList:
         """Use the stored replay clock. Stop at the last frame on overshoot."""
