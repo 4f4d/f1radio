@@ -447,11 +447,11 @@ video { display: block; width: 100%; height: auto; aspect-ratio: 16/9; backgroun
   #results li + li { animation-delay: 35ms }
   [data-copy], .chooser select { transition: background-color 150ms, border-color 150ms }
   .suzuka img { animation: settle 900ms ease-out }
-  @supports (animation-timeline: scroll()) {
+  @supports (animation-timeline: scroll(root block)) {
     @media (min-width: 801px) {
       .suzuka img {
         animation: settle 900ms ease-out, drift linear both;
-        animation-timeline: auto, scroll();
+        animation-timeline: auto, scroll(root block);
         animation-range: normal, 0 680px;
       }
     }
