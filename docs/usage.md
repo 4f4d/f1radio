@@ -4,21 +4,21 @@ Explore selected F1 team radio clips alongside positions, tyres, gaps and race e
 
 ## Install
 
-For a first run without recordings, try the [offline demo](demo.md).
+**[Choose an installation for your workflow](installation.md)**, including terminal browsing, playback, transcription and optional model setup. For a first run with Python 3.9 or later, the base package is enough.
 
-```bash
+```sh
 python -m pip install f1radio
-python -m pip install 'f1radio[playback]'  # optional audio player
+f1radio demo
 ```
 
-Python 3.9 or later. On macOS and Linux, quote extras in the shell. See [GitHub Releases](https://github.com/4f4d/f1radio/releases) for versioned wheels and source archives. To install a downloaded wheel, run `python -m pip install path/to/file.whl`.
+The [offline demo](demo.md) uses fictional calls. To play whole MP3 clips, run `python -m pip install "f1radio[playback]"` or install the browser below. See [GitHub Releases](https://github.com/4f4d/f1radio/releases) for versioned wheels and source archives. To install a downloaded wheel, run `python -m pip install path/to/file.whl`.
 
 ## Browse in the terminal
 
 Install the optional browser in a virtual environment. It includes the player for individual MP3s.
 
 ```sh
-python -m pip install --upgrade 'f1radio[tui]'
+python -m pip install --upgrade "f1radio[tui]"
 f1radio tui
 ```
 
@@ -49,10 +49,12 @@ The library opens without network access. Press **n** to look up a session, use 
 
 ## Find a radio exchange offline
 
-With a local timeline and its audio, create a searchable library and save a captioned cut. Install FFmpeg and the optional recognizer first. Prepare the model once with the download command below or [import a verified checkpoint from disk](https://github.com/4f4d/f1radio/blob/main/docs/models.md).
+Already have transcripts? Skip to `f1radio search`. The base package can [import SRT or WebVTT](review.md), search, correct and export captions.
+
+To create new drafts from a local timeline and its audio, install FFmpeg separately. For both transcription and the terminal browser, use `python -m pip install "f1radio[tui,transcribe]"` in place of the first line below. Prepare the model once with the download command or [import a verified checkpoint from disk](models.md).
 
 ```sh
-python -m pip install 'f1radio[transcribe]'
+python -m pip install "f1radio[transcribe]"
 f1radio models fetch base.en
 f1radio transcribe race.json --offline
 f1radio search "rain expected"
@@ -61,7 +63,7 @@ f1radio subtitles rain.json --clock project --format srt -o rain.srt
 f1radio edit-list rain.json --format csv -o rain.csv
 ```
 
-Only the explicit setup steps above use the network. The base package can import SRT or WebVTT, search, correct and export with no speech dependencies. Transcripts stay separate from audio caches and shared timelines. A model can mishear names, numbers and strategy calls. Use **t** in the [terminal browser](https://github.com/4f4d/f1radio/blob/main/docs/transcript-browser.md) to preview and review matches, or use `f1radio transcript` at the prompt.
+Only the explicit setup steps above use the network. Transcripts stay separate from audio caches and shared timelines. A model can mishear names, numbers and strategy calls. Use **t** in the [terminal browser](transcript-browser.md) to review matches, or use `f1radio transcript` at the prompt. Audio previews need matching local recordings and `ffplay` on your PATH.
 
 See [offline transcription](https://github.com/4f4d/f1radio/blob/main/docs/transcription.md), [search and custom events](https://github.com/4f4d/f1radio/blob/main/docs/search.md), [corrections](https://github.com/4f4d/f1radio/blob/main/docs/review.md) and [subtitle clocks](https://github.com/4f4d/f1radio/blob/main/docs/subtitles.md). Try the [Python example](https://github.com/4f4d/f1radio/blob/main/examples/offline_transcripts.py) with fictional captions and no audio.
 
@@ -126,7 +128,7 @@ f1radio timeline playable.json --elapsed 2048.921 --details --play 1
 f1radio share playable.json -o positions.json
 ```
 
-Segment playback in the terminal uses the free `ffplay` executable. Other commands work without it. The [recording guide](https://github.com/4f4d/f1radio/blob/main/docs/local-recordings.md) covers calibration, edition checks and rebinding a shared sheet. No audio is included in the package or the shared JSON. The four built-in recap links remain references.
+Segment playback and transcript previews use the `ffplay` executable from FFmpeg. The [recording guide](https://github.com/4f4d/f1radio/blob/main/docs/local-recordings.md) covers calibration, edition checks and rebinding a shared sheet. No audio is included in the package or the shared JSON. The four built-in recap links remain references.
 
 ## Choose a radio source
 
@@ -297,6 +299,10 @@ For empty results, missing cached datasets and silent markers, see [Troubleshoot
 
 ## Rights and contributions
 
-This is an unofficial fan project, unaffiliated with Formula 1. The [Apache 2.0 license](https://github.com/4f4d/f1radio/blob/main/LICENSE) covers this code. [OpenF1](https://openf1.org/) describes personal, educational and non-commercial access. [F1Archive describes its upstream sources and media rights](https://f1archive.org/about). The recordings are subject to separate rights. No recordings are included. Review the [NOTICE](https://github.com/4f4d/f1radio/blob/main/NOTICE) and [Formula 1 guidelines](https://www.formula1.com/en/toolbar/guidelines.html) before using or sharing data.
+This unofficial project is independent of Formula 1. The [Apache 2.0 license](../LICENSE) covers the code. The package contains no race recordings.
 
-See [CONTRIBUTING.md](https://github.com/4f4d/f1radio/blob/main/CONTRIBUTING.md) for setup and tests. Please use synthetic fixtures in contributions.
+For a public walkthrough, run [the fictional demo](demo.md) and show your own terminal. For a bug report, include the command, sample input and expected output. Leave out recording URLs, personal paths and real transcripts.
+
+Before sharing a real call, check the [media notice](../NOTICE) and the terms for that recording. [OpenF1](https://openf1.org/) describes personal, educational and non-commercial access. [F1Archive](https://f1archive.org/about) explains that public access does not grant redistribution rights. Credit alone does not give permission to include a recording in a new video. [Formula 1's guidelines](https://www.formula1.com/en/information/guidelines.4EOKE9RRqevL4niTK9kWyt) distinguish sharing an official link or permitted embed from copying audio or footage into your own edit.
+
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for setup and tests.
