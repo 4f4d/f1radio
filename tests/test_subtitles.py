@@ -210,3 +210,32 @@ def test_cli_edit_list_matches_subtitles_and_neutralizes_csv(store, capsys):
           "--gap", "0.5", "--format", "srt", "-o", "cuts.srt"])
     srt = parse_subtitles(Path("cuts.srt").read_text(), "srt")
     assert srt[1].start == data["entries"][1]["timeline_start"] + 1
+
+
+def test_parse_subtitles_invalid_srt_timestamp_names_cue_position():
+    secret = "fictional-blue-umbrella-caption"
+    bad_srt = (
+        "1\n00:00:00,000 --> 00:00:01,000\nFirst line\n\n"
+        f"9\n00:00:60,000 --> 00:01:01,000\n{secret}\n"
+    )
+    with pytest.raises(ValueError) as exc_info:
+        parse_subtitles(bad_srt, "srt")
+    msg = str(exc_info.value)
+    assert "timestamp" in msg.lower()
+    assert "cue 2" in msg.lower()
+    assert secret not in msg
+
+
+def test_parse_subtitles_invalid_vtt_timestamp_names_cue_position():
+    secret = "fictional-silver-lantern-caption"
+    bad_vtt = (
+        "WEBVTT\n\n"
+        "00:00.000 --> 00:01.000\nFirst line\n\n"
+        f"00:02.000 --> 00:60.000\n{secret}\n"
+    )
+    with pytest.raises(ValueError) as exc_info:
+        parse_subtitles(bad_vtt, "vtt")
+    msg = str(exc_info.value)
+    assert "timestamp" in msg.lower()
+    assert "cue 2" in msg.lower()
+    assert secret not in msg
