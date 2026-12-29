@@ -42,6 +42,8 @@ def export_json(session: "Session", path: str, *, portable=False) -> None:
         path: Output file path.
     """
     data = {
+        "schema_version": 1,
+        "kind": "timeline",
         "year": session.year,
         "race": session.race,
         "session_type": session.session_type,
@@ -80,7 +82,9 @@ def export_csv(session: "Session", path: str, *, portable=False) -> None:
 
     # Optional provenance fields can appear first on a later clip.
     rows = [_row(clip, portable) for clip in session.clips]
-    fieldnames = list(dict.fromkeys(key for row in rows for key in row))
+    # Append the handle so existing positional CSV columns stay in place.
+    fieldnames = list(dict.fromkeys(key for row in rows for key in row if key != "clip_id"))
+    fieldnames.append("clip_id")
 
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="") as f:

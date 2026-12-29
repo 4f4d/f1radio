@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-29
+
+- Follow frame changes with `RadioTimeline.between()` and `between_elapsed()`. Export every tied marker with `timeline --jsonl` and match your own events with `match`.
+- Save ordered, repeatable picks across sessions in the terminal browser or with `project`. Add notes, tags, favourites and trims. Resolve local audio offline by ID or recording fingerprint.
+- Inspect validated private MP3 paths and segment bounds with `playback_source()`. Playback remains explicit.
+- Compare provider indexes with `availability`. Opt into a bounded audio sample to check cached files, downloads and local decoding.
+- Preserve opaque clip IDs through filtering, synchronization and exports. Read older timelines and use `schema` for six versioned JSON formats. No new runtime dependencies or cache migration.
+
 ## [1.7.0] - 2026-12-29
 
 - Browse cached sessions, look up historical indexes and open local timelines with the optional `f1radio tui` command. Search the log, inspect context, mark rows and export a portable selection.

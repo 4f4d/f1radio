@@ -16,7 +16,9 @@ from f1radio.archive import ArchiveClient, _require_whole_clip, resolve_archive
 from f1radio.audio import valid_audio
 from f1radio.clock import ReplayClock, filename_utc
 from f1radio.replay import RadioTimeline, _read_json, _timestamp
+from f1radio.identity import recording_id, validate_clip_id
 from f1radio.resolver import _norm
+from f1radio.schema import mark_timeline
 from f1radio.utils import resolve_session_type
 
 
@@ -78,7 +80,8 @@ def _archive_row(row, identity):
     )
     if not match or _norm(match[1]) != _norm(race) or _norm(match[2]) != _norm(kind):
         raise ValueError("Archive metadata does not match this year, event and session")
-    return dict(filename=match[3], driver_number=row.get("driver_number", row.get("driver")),
+    return dict(filename=match[3], clip_id=recording_id(source),
+                driver_number=row.get("driver_number", row.get("driver")),
                 driver=row.get("name_acronym", row.get("abbreviation")),
                 date=row.get("date", row.get("utc")), bytes=row.get("bytes"),
                 timing="published", archive_id=row.get("archive_id", row.get("id")))
@@ -156,6 +159,11 @@ def _marker(row, file, year, matches, archive, offset):
         return None, "invalid_metadata"
     clip = dict(driver=driver, driver_number=number, date=when.isoformat(),
                 local_path="clips/" + file.name, timing=timing, sources=["local"])
+    if "clip_id" in row:
+        try:
+            clip["clip_id"] = validate_clip_id(row["clip_id"])
+        except ValueError:
+            return None, "invalid_metadata"
     if archive:
         if type(row["archive_id"]) is not int or row["archive_id"] <= 0:
             return None, "invalid_metadata"
@@ -296,6 +304,10 @@ def _write_manifest(output, manifest):
     checked = RadioTimeline._from_data(manifest, output.parent.resolve())
     if not all(c.local_path for c in checked.clips):
         raise ValueError("An audio file became unavailable during import")
+    # _session already sorted these rows in stable UTC order.
+    for row, clip in zip(manifest["clips"], checked.clips):
+        row["clip_id"] = clip.clip_id
+    mark_timeline(manifest)
     payload = (json.dumps(manifest, indent=2, allow_nan=False) + "\n").encode()
     if len(payload) > 8 * 1024 * 1024:
         raise ValueError("Timeline exceeds 8 MiB")

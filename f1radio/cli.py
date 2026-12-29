@@ -417,6 +417,9 @@ def _cmd_timeline(args):
     from f1radio.replay import RadioTimeline, _timestamp
 
     data = RadioTimeline.from_file(args.file)
+    if args.jsonl:
+        from f1radio.queries import print_jsonl
+        return print_jsonl(data, args)
     if args.bookmarks:
         print(f"{data.year} {_text(data.race)} ({_text(data.session_type)}) | "
               f"{len(data.bookmarks)} lap bookmarks, unsynchronized")
@@ -610,6 +613,7 @@ def main(argv: list[str] | None = None) -> None:
 
     timeline = subparsers.add_parser("timeline", help="Inspect a local radio JSON file offline")
     timeline.add_argument("file")
+    timeline.add_argument("--jsonl", action="store_true", help="Emit one JSON record per UTC instant")
     scope = timeline.add_mutually_exclusive_group()
     scope.add_argument("--bookmarks", action="store_true", help="List separate lap-only bookmarks")
     scope.add_argument("--at", help="Only show clips through an ISO time with UTC offset")
@@ -620,8 +624,16 @@ def main(argv: list[str] | None = None) -> None:
     scope.add_argument("--elapsed", type=float, metavar="SECONDS", help="Show through this replay frame")
     scope.add_argument("--post-race", action="store_true", help="Only show markers after the final frame")
     _sync_commands(subparsers)
-    from f1radio.local_cache import register_commands
-    register_commands(subparsers)
+    from f1radio.availability import register_commands as register_availability
+    from f1radio.local_cache import register_commands as register_cache
+    from f1radio.queries import register_commands as register_queries
+    from f1radio.project_cli import register_commands as register_projects
+    from f1radio.schema import register_commands as register_schema
+    register_schema(subparsers)
+    register_availability(subparsers)
+    register_cache(subparsers)
+    register_queries(subparsers)
+    register_projects(subparsers)
 
     attach = subparsers.add_parser("attach", help="Bind a local MP3 to independent replay segments")
     attach.add_argument("file", help="Timeline or shared segment sheet")

@@ -124,6 +124,7 @@ def attach_recording(path, audio, *, segments: Optional[Mapping[int, Segment]] =
     """
     from f1radio.replay import RadioTimeline, _read_json, _timestamp
     from f1radio.timing import validate_identity
+    from f1radio.schema import mark_timeline
 
     source = Path(path).expanduser().resolve()
     directory = Path(directory).expanduser().resolve() if directory else source.parent
@@ -135,6 +136,8 @@ def attach_recording(path, audio, *, segments: Optional[Mapping[int, Segment]] =
         row.get("local_path") for row in rows + data.get("bookmarks", [])
     ):
         raise ValueError("Keep existing clip and bookmark paths beside the input timeline")
+    for row, clip in zip(rows, timeline.clips):
+        row["clip_id"] = clip.clip_id
     for n, segment in (segments or {}).items():
         if type(n) is not int or not 1 <= n <= len(rows) or not isinstance(segment, Segment):
             raise ValueError("Choose a numbered timeline clip and a valid segment")
@@ -160,4 +163,4 @@ def attach_recording(path, audio, *, segments: Optional[Mapping[int, Segment]] =
             raise ValueError("Segment ends beyond the recording duration")
     data["recording"] = dict(recording.portable(), local_path=name)
     reject_whole_recording(data["recording"], directory, [*timeline.clips, *timeline.bookmarks])
-    return data
+    return mark_timeline(data)

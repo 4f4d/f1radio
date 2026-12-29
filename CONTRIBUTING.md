@@ -40,8 +40,8 @@ By contributing, you agree that your contributions will be licensed under Apache
 Build a wheel with `python -m build` and check its metadata with `python -m twine check --strict dist/*`. Install the exact wheel in a fresh virtual environment with its dependencies. From the repository root, use that environment's Python to run the following commands, replacing the example version as needed.
 
 ```sh
-python -I tools/check_install.py 1.2.0
+python -I tools/check_install.py 1.8.0
 python -I examples/offline_replay.py
 ```
 
-The first check compares the installed package, distribution metadata and command-line version, then verifies a timeline cutoff. A wrong version must fail. The second prints the visible drivers before and after a rewind. Both use temporary files with fictional markers and work without a network connection or audio device.
+The first check compares the installed package, distribution metadata and command-line version, then checks a timeline cutoff, simultaneous clip IDs and the installed JSON schema. A wrong version must fail. The second prints the visible drivers before and after a rewind. Both use temporary files with fictional markers and work without a network connection or audio device.

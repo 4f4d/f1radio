@@ -151,7 +151,8 @@ def _read(client, archive, primary, secondary, errors, *, offline, force_refresh
     if primary and secondary and _identity(primary) != _identity(secondary):
         raise ValueError("The providers disagree on the race, date or session. Select one source.")
     cache = CacheManager(client, offline=offline)
-    report = {"providers": errors, "conflicts": [], "audio_checked": False}
+    report = {"providers": errors, "conflicts": [], "audio_checked": False,
+              "date_start": (primary or secondary or {}).get("date_start")}
     rows = None
     if secondary:
         try:
@@ -202,11 +203,11 @@ def _read(client, archive, primary, secondary, errors, *, offline, force_refresh
 
 
 def load_sources(year, race, session, *, source, offline=False, force_refresh=False,
-                 open_meta=None, **options):
+                 open_meta=None, max_retries=3, **options):
     _validate(source, year, offline, force_refresh)
     kind = resolve_session_type(session)
     errors = {}
-    with OpenF1Client() as client, ArchiveClient() as archive:
+    with OpenF1Client(max_retries=max_retries) as client, ArchiveClient() as archive:
         if source == "merged" and not open_meta:
             if year < 2023:
                 errors["openf1"] = {"status": "outside coverage", "clips": None}

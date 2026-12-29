@@ -185,7 +185,8 @@ def test_recording_cannot_also_play_in_full(bookmark, tmp_path):
     if bookmark:
         data["bookmarks"][0]["local_path"] = "private.mp3"
     else:
-        data["clips"].append(dict(driver="ABC", date=T.isoformat(), local_path="private.mp3"))
+        data["clips"].append(dict(driver="ABC", date=T.isoformat(), local_path="private.mp3",
+                                  clip_id="f1r1_" + "a" * 64))
     with pytest.raises(ValueError, match="individual MP3"):
         RadioTimeline._from_data(data, tmp_path)
     del data["recording"]

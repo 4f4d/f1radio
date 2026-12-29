@@ -314,3 +314,54 @@ def test_legacy_openf1_readers_only_see_numeric_session_manifests(feeds, tmp_pat
     assert len(list(root.glob("*/archive.json"))) == 1
     assert len(f.cache_info()["sessions"]) == 2
     assert len(load(offline=True)) == 3
+
+
+def test_id_survives_sources_selection_and_export(feeds, tmp_path):
+    merged = load()
+    local = load("openf1", offline=True)
+    archive = load("f1archive", offline=True)
+    assert merged.clips[1].clip_id == local.clips[1].clip_id == archive.clips[0].clip_id
+    assert merged.clips[2].clip_id == archive.clips[1].clip_id != archive.clips[0].clip_id
+    assert len({c.clip_id for c in merged.clips}) == 3
+    selected = merged.select(driver="ABC")
+    selected.export_json(tmp_path / "records.json", portable=True)
+    selected.export_csv(tmp_path / "records.csv", portable=True)
+    t = f.RadioTimeline.from_file(tmp_path / "records.json")
+    with (tmp_path / "records.csv").open() as stream:
+        reader = csv.DictReader(stream)
+        assert reader.fieldnames[0] == "driver" and reader.fieldnames[-1] == "clip_id"
+        ids = [row["clip_id"] for row in reader]
+    assert ids == [c.clip_id for c in t.clips] == [c.clip_id for c in archive.clips]
+    assert ids == [row["clip_id"] for row in t.portable_dict()["clips"]]
+
+
+@pytest.mark.parametrize("storage", ["merged", "f1archive"])
+def test_project_and_audio_check_find_both_storage_locations(feeds, tmp_path, monkeypatch, storage):
+    _, calls = feeds
+    merged = load()
+    archive = load("f1archive")
+    session = archive if storage == "merged" else merged
+    timeline = f.RadioTimeline.from_session(session)
+    project = f.Project("Test")
+    project.add(timeline, timeline.clips[-1])
+    project.add(timeline, timeline.clips[-2])
+    project.save(tmp_path / "selection.json")
+    project = f.Project.from_file(tmp_path / "selection.json")
+    assert [r.status for r in project.resolve()] == ["missing", "missing"]
+    source = merged if storage == "merged" else archive
+    file = Path(source.clips[-1]._download_target)
+    file.parent.mkdir(exist_ok=True)
+    file.write_bytes(FRAMES)
+    calls.clear()
+    monkeypatch.setattr("shutil.which", lambda _: None)
+    before = {p: p.stat().st_mtime_ns for p in tmp_path.rglob("*")}
+    found, missing = project.resolve()
+    assert found.status == "ready" and found.source.path == str(file)
+    assert missing.status == "missing" and missing.source is None
+    assert project.resolve(use_cache=False)[0].source is None
+    report = f.availability(2024, "Canada", check_audio=3, offline=True)
+    assert report["audio"]["cached"] == 1
+    assert report["audio"]["sample"][2]["status"] == "cached"
+    assert not calls and before == {p: p.stat().st_mtime_ns for p in tmp_path.rglob("*")}
+    file.write_bytes(b"truncated")
+    assert found.source is None and project.resolve()[0].status == "missing"

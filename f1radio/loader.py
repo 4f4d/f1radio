@@ -184,6 +184,7 @@ def _attach_audio(clips, cache, meta, *, audio, offline, force_refresh, verbose,
         if count < len(clips):
             warnings.warn(f"Audio available for {count} of {len(clips)} clips", stacklevel=2)
     for clip in clips:
+        clip._cache_path = clip.local_path
         if not offline:
             clip._download_target = clip.local_path
             clip._session_key = meta.get("session_key")

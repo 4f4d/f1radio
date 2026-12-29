@@ -12,6 +12,7 @@ from typing import Optional
 
 from f1radio.clock import RecordingCalibration, ReplayClock, filename_utc
 from f1radio.recording import Segment
+from f1radio.schema import check_timeline, mark_timeline
 from f1radio.replay import RadioTimeline, _read_json, _timestamp
 from f1radio.timing import RaceTiming, load_timing, resolve_race
 from f1radio.utils import resolve_session_type
@@ -70,7 +71,8 @@ def _prepare(row, offset, calibration):
         raise ValueError("Expected date, filename or recording_seconds")
     if "timing" not in row:
         sources = row.get("sources", [])
-        published = row.get("recording_url") or (
+        url = row.get("recording_url")
+        published = (isinstance(url, str) and url.startswith("https://livetiming.formula1.com/static/")) or (
             isinstance(sources, list) and any(name in ("openf1", "f1archive") for name in sources)
         )
         row["timing"] = "published" if published else "marker"
@@ -128,9 +130,13 @@ def sync_timeline(path, *, origin: Optional[datetime] = None, end: Optional[date
     data = _read_json(source)
     if not isinstance(data, dict) or not isinstance(data.get("clips"), list):
         raise ValueError("Expected a timeline with a clips array")
+    check_timeline(data)
     if not isinstance(data.get("session_type"), str):
         raise ValueError("Expected a session type")
     validate_identity(data.get("year"), data.get("race"), data["session_type"], data.get("session_key"))
+    # Pin legacy identities before timing enrichment can change labels or dates.
+    original = data
+    data = dict(data, clips=[row.copy() if isinstance(row, dict) else row for row in data["clips"]])
     if tracinginsights:
         if timing is not None:
             raise ValueError("Provide timing or request TracingInsights, choose one")
@@ -154,7 +160,7 @@ def sync_timeline(path, *, origin: Optional[datetime] = None, end: Optional[date
     clock = ReplayClock(origin, end)
     for row in data["clips"]:
         _prepare(row, utc_offset, calibration)
-    timeline = RadioTimeline._from_data(data, source.parent)
+    timeline = RadioTimeline._from_data(data, source.parent, identity_data=original)
     if timing is not None:
         # Allow nearby pre-grid and post-race messages, never import another day.
         first, last = timing.origin - timedelta(hours=3), timing.end + timedelta(hours=3)
@@ -192,4 +198,4 @@ def sync_timeline(path, *, origin: Optional[datetime] = None, end: Optional[date
                 or not 0.99 <= fit["rate"] <= 1.01 or fit["max_error"] < 0):
             raise ValueError("Invalid recording calibration")
         result["calibration"] = fit
-    return result
+    return mark_timeline(result)

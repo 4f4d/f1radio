@@ -54,7 +54,8 @@ class CacheError(F1RadioError):
 class PlaybackError(F1RadioError):
     """Raised when audio playback fails or dependency is missing."""
 
-    def __init__(self, message: str = ""):
+    def __init__(self, message: str = "", *, status_code=None):
+        self.status_code = status_code
         if not message:
             message = (
                 "Audio playback requires the 'playback' extra. "

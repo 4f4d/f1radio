@@ -172,6 +172,7 @@ class OpenF1Client:
             "Accept": "application/json",
         })
         self._media_stopped = threading.Event()
+        self._media_stop_status: Optional[int] = None
         self._rate_limiter = _global_rate_limiter
         self._max_retries = max(0, max_retries)
         self._timeout = timeout
@@ -305,6 +306,7 @@ class OpenF1Client:
                                              allow_redirects=False, headers={"Accept": "audio/mpeg"},
                                              auth=lambda request: request)
                 if response.status_code in (401, 403, 429):
+                    self._media_stop_status = response.status_code
                     self._media_stopped.set()
                     if response.status_code == 429:
                         stats.log_rate_limited()

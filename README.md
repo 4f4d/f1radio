@@ -38,9 +38,28 @@ The library opens without network access. Press **n** to look up a session, use 
 | p | Play or stop local audio. Bounded segments require `ffplay`. |
 | Space, u | Mark a row or clear all marks. Marks survive filtering within a session. |
 | e | Write a new JSON file with marked rows or, if none are marked, all visible rows. Review notes and links before sharing. The export omits audio, local bindings and recording URLs. |
+| a | Append marked timed clips or the current clip to a project. Marks stay in place. |
+| c | Open the running order. Move a pick with u/d, remove it with x, open a project with o or save a new copy with s. |
 | b, o, ?, q | Return to the library, open a local file, show help or quit. |
 
 **Indexed** means a provider lists the recording. **Local** and **Segment** identify available local media. **Unbound** needs a matching recording. References and markers alone have no playable audio. Where a race has an empty index and a built-in recap, press **r** to inspect its references. UTC timestamps can describe publication or a race event. Check the timing label before using one as a speech cue.
+
+## Build a replay or edit a shortlist
+
+A replay can receive several clips at the same instant, including two from the same driver. Use a stable `clip_id` to track each recording. JSON Lines groups all the markers published together. Projects preserve your chosen order and repeated picks across sessions.
+
+```sh
+f1radio availability 2026 Canada
+f1radio export 2026 Canada --source merged --basic -o canada.json
+f1radio timeline canada.json --jsonl > canada.jsonl
+f1radio project create --title "Final laps" --timeline canada.json --pick 3 --pick 1 -o cuts.json
+f1radio project resolve cuts.json --json
+f1radio schema radio_batch
+```
+
+These commands request metadata only. Resolution checks local media offline. A missing recording remains a marker. To check a small audio sample explicitly, see [availability](https://github.com/4f4d/f1radio/blob/main/docs/availability.md).
+
+The [integration guide](https://github.com/4f4d/f1radio/blob/main/docs/integration.md) covers Python playback sources, versioned schemas and a fully offline example. See [frame queries and custom events](https://github.com/4f4d/f1radio/blob/main/docs/queries.md) for overlay timing and [creator projects](https://github.com/4f4d/f1radio/blob/main/docs/projects.md) for notes, tags, favourites and non-destructive trims.
 
 ## Sync a race with missing radio
 

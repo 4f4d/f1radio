@@ -18,6 +18,7 @@ from textual.widgets import DataTable, Input, Select, Static
 from f1radio import CacheError, Clip
 from f1radio._browser import SOURCES, Lookup, context, library, open_log, state, utc
 from f1radio.cli import _text
+from f1radio.projects import Project
 from f1radio.utils import SESSION_TYPES
 
 ACCENT = "#ff735e"
@@ -68,9 +69,13 @@ class Dialog(ModalScreen):
                     keys(("↑ ↓", "Move"), ("Enter", "Inspect"), ("Esc", "Back / clear")),
                     "\n", keys(("/", "Filter"), ("Space", "Mark"), ("u", "Unmark all")),
                     "\n", keys(("p", "Play / stop"), ("d", "Download one")),
+                    "\n", keys(("a", "Add to project"), ("c", "Project")),
                     "\n", keys(("e", "Export JSON"), ("q", "Quit")), "\n\n",
                     "Search by driver, team, lap, event, source or audio state. ",
                     "Export includes marked rows across filters, or all visible rows if none are marked.\n\n",
+                    "Add appends marked timed clips in log order across filters, or the current clip ",
+                    "if none are marked. Repeats are allowed. Switch sessions to keep adding. ",
+                    "In the project, use o to open or s to save a new file.\n\n",
                     "Local and Segment use your files. Indexed means listed by a provider. ",
                     "A reference or marker alone has no audio.",
                 ))
@@ -108,6 +113,111 @@ class Dialog(ModalScreen):
             self.dismiss(event.value.strip())
 
 
+class ProjectScreen(ModalScreen):
+    """Edit the running order independently of the active session and marks."""
+
+    def compose(self) -> ComposeResult:
+        yield Static(id="project-title")
+        yield DataTable(id="entries", cursor_type="row", cursor_foreground_priority="renderable")
+        yield Static(id="project-status")
+        yield Static(Text.assemble(
+            keys(("o", "Open"), ("s", "Save as"), ("Esc", "Back")), "\n",
+            keys(("↑↓", "Select"), ("u/d", "Move"), ("x", "Remove")),
+        ), id="project-keys")
+
+    def on_mount(self):
+        self.table = self.query_one(DataTable)
+        self._refresh_entries()
+
+    def on_resize(self, event):
+        if hasattr(self, "table") and self._project_width != event.size.width:
+            self._refresh_entries(self.table.cursor_row)
+
+    def _refresh_entries(self, row=0, message="", *, error=False):
+        project = self.app.project
+        state = "  •  Unsaved" if self.app.project_dirty else ""
+        count = len(project.entries)
+        title = f"Project  /  {count} clip{'s' if count != 1 else ''}{state}  /  {project.title}"
+        self.query_one("#project-title", Static).update(label(title, "bold " + BRIGHT))
+        # Textual can retain header-only widths after loading into an
+        # initially empty table. Reserve a full UTC timestamp at every size.
+        self._project_width = self.app.size.width
+        number_width = max(2, len(str(count)))
+        space = self._project_width - number_width - 32
+        session_width = min(36, max(12, space - 14))
+        note_width = min(40, max(5, space - session_width))
+        self.table.clear(columns=True)
+        for heading, width in (("#", number_width), ("Driver", 6), ("UTC", 12),
+                               ("Session", session_width), ("Note", note_width)):
+            self.table.add_column(heading, width=width)
+        for number, entry in enumerate(project.entries, 1):
+            session = f"{entry.year} {entry.race} / {entry.session_type}"
+            self.table.add_row(str(number), label(entry.driver, "bold", 6),
+                               utc(entry).strftime("%H:%M:%S.%f")[:-3],
+                               label(session, width=session_width), label(entry.note, width=note_width))
+        if project.entries:
+            self.table.move_cursor(row=row)
+        else:
+            message = message or "Press Esc, then a in a radio log to add timed clips."
+        status = label(message, ACCENT if error else MUTED) if message else ""
+        self.query_one("#project-status", Static).update(status)
+
+    def _open_project(self, path):
+        if path:
+            try:
+                self.app.project = Project.from_file(path)
+            except (ValueError, OSError, RuntimeError) as error:
+                self._refresh_entries(self.table.cursor_row, error, error=True)
+            else:
+                self.app.project_dirty = False
+                self._refresh_entries(message=f"Opened {path}")
+
+    def _save_project(self, path):
+        if path:
+            try:
+                self.app.project.save(path)
+            except (ValueError, OSError, RuntimeError) as error:
+                self._refresh_entries(self.table.cursor_row, error, error=True)
+            else:
+                self.app.project_dirty = False
+                self._refresh_entries(self.table.cursor_row, f"Saved {path}")
+
+    def _choose_project(self, confirmed=True):
+        if confirmed:
+            self.app.push_screen(Dialog("Open project", "Read a local project JSON file offline."),
+                                 self._open_project)
+
+    def on_key(self, event):
+        key = event.key
+        entries = self.app.project.entries
+        row = self.table.cursor_row
+        if key == "escape":
+            self.dismiss()
+        elif key == "o":
+            if self.app.project_dirty:
+                self.app.push_screen(Dialog("Replace unsaved project?", "Opening a project discards your changes.",
+                                            mode="confirm"), self._choose_project)
+            else:
+                self._choose_project()
+        elif key == "s":
+            self.app.push_screen(Dialog("Save project as", "New JSON only. No audio or local paths."),
+                                 self._save_project)
+        elif entries and key in ("u", "d", "x"):
+            target = row + (1 if key == "d" else -1)
+            if key == "x":
+                entries.pop(row)
+                target = min(row, len(entries) - 1)
+            elif 0 <= target < len(entries):
+                entries.insert(target, entries.pop(row))
+            else:
+                return
+            self.app.project_dirty = True
+            self._refresh_entries(target)
+        else:
+            return
+        event.stop()
+
+
 class RadioApp(App):
     CSS_PATH = "tui.tcss"
     ENABLE_COMMAND_PALETTE = False
@@ -124,6 +234,8 @@ class RadioApp(App):
         self.preview = None
         self.narrow = False
         self.inspecting = False
+        self.project = Project()
+        self.project_dirty = False
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="bar"):
@@ -222,25 +334,26 @@ class RadioApp(App):
     def _hints(self):
         if self.search.display:
             items = [("Enter", "Apply"), ("Esc", "Clear")]
-        elif self.inspecting:
-            items = [("Esc", "Back"), ("↑↓", "Scroll"), ("p", "Play / stop"), ("?", "Help")]
-        elif self.data and not self.data.items:
-            items = [("n", "Session"), ("b", "Library"), ("?", "Help"), ("q", "Quit")]
-            if self.data.references:
-                items.insert(0, ("r", "References"))
-        elif self.data is None:
-            items = [("n", "New session"), ("o", "Open file"), ("Enter", "Browse"), ("?", "Help"), ("q", "Quit")]
         else:
-            items = [("/", "Find"), ("Space", "Mark"), ("p", "Play"), ("e", "Export")]
-            if self.data.allow_download:
-                items.insert(3, ("d", "Get"))
-            if self.size.width >= 74:
-                items.append(("Enter", "Details"))
-            if self.size.width >= 91:
-                items.append(("b", "Library"))
+            if self.inspecting:
+                items = [("Esc", "Back"), ("↑↓", "Scroll"), ("a", "Add"), ("p", "Play / stop")]
+            elif self.data is None:
+                items = [("n", "Session"), ("o", "Open file"), ("Enter", "Browse")]
+            elif not self.data.items:
+                items = [("n", "Session"), ("b", "Library")]
+                if self.data.references:
+                    items.insert(0, ("r", "References"))
+            else:
+                items = [("/", "Find"), ("Space", "Mark"), ("a", "Add"), ("p", "Play"), ("e", "Export")]
+                if self.data.allow_download:
+                    items.append(("d", "Get"))
+                items.extend([("Enter", "Details"), ("b", "Library")])
+            items.append(("c", "Project*" if self.project_dirty else "Project"))
             items.extend([("?", "Help"), ("q", "Quit")])
-        if self.size.width < 74:
-            items = [pair for pair in items if pair[0] not in ("Space", "e")]
+            for hide in ("b", "Enter", "d", "e", "Space", "↑↓", "p", "q", "o", "n", "r", "/"):
+                if keys(*items).cell_len <= self.size.width - 1:
+                    break
+                items = [pair for pair in items if pair[0] != hide]
         self.query_one("#shortcuts", Static).update(keys(*items))
 
     def _index(self):
@@ -339,8 +452,9 @@ class RadioApp(App):
                 text.append("   / " + _text(self.search.value), BRIGHT)
         self.query_one("#summary", Static).update(text)
 
-    def on_data_table_row_highlighted(self):
-        self._detail()
+    def on_data_table_row_highlighted(self, event):
+        if event.data_table is self.table:
+            self._detail()
 
     def _detail(self):
         i = self._index()
@@ -357,7 +471,9 @@ class RadioApp(App):
         self.query_one("#detail", Static).update(text)
         self.inspector.scroll_home(animate=False)
 
-    def on_data_table_row_selected(self):
+    def on_data_table_row_selected(self, event):
+        if event.data_table is not self.table:
+            return
         i = self._index()
         if i is not None and not self.busy:
             if self.data is None:
@@ -383,6 +499,52 @@ class RadioApp(App):
                 self._message(error, error=True)
             else:
                 self._message(f"Saved {path}")
+
+    def _add_to_project(self, current):
+        chosen = sorted(self.data.marked)
+        if not chosen and current is not None:
+            chosen.append(current)
+        clips = [self.data.items[i] for i in chosen if isinstance(self.data.items[i], Clip)]
+        if not clips:
+            self._message("Select a timed clip. Lap-only references cannot be added.")
+            return
+        self.busy = True
+        self._message("Adding clips to project…")
+        self.run_worker(self._append_clips(clips, len(chosen) - len(clips)))
+
+    async def _append_clips(self, clips, skipped):
+        # Fingerprinting local tracks can take time. Append only if the entire batch succeeds.
+        def snapshot():
+            batch = Project()
+            for clip in clips:
+                batch.add(self.data.timeline, clip)
+            return batch.entries
+
+        try:
+            entries = await asyncio.to_thread(snapshot)
+        except (ValueError, OSError, RuntimeError) as error:
+            self._message(error, error=True)
+            return
+        finally:
+            self.busy = False
+        self.project.entries.extend(entries)
+        self.project_dirty = True
+        message = f"Added {len(entries)} to project ({len(self.project.entries)} total)."
+        if skipped:
+            message += f" Skipped {skipped} lap-only."
+        self._message(message + " Press c to review or save.")
+        self._hints()
+
+    def _project_closed(self, _):
+        self._message(self.data.warning if self.data else "")
+        self._hints()
+
+    async def action_quit(self):
+        if self.project_dirty:
+            self.push_screen(Dialog("Quit without saving?", "This discards unsaved project changes.",
+                                    mode="confirm"), lambda yes: self.exit() if yes else None)
+        else:
+            self.exit()
 
     def _download(self, i):
         if not self.data.allow_download or self.data.states[i] != "Indexed":
@@ -447,7 +609,7 @@ class RadioApp(App):
                 self._message(message)
         self.run_worker(play())
 
-    def on_key(self, event: events.Key):
+    async def on_key(self, event: events.Key):
         if isinstance(self.screen, ModalScreen):
             return  # Let the dialog's controls and focus traversal handle keys.
         key = event.key
@@ -461,7 +623,7 @@ class RadioApp(App):
                 self._summary()
             return
         if key == "q":
-            self.exit()
+            await self.action_quit()
         elif self.busy:
             return
         elif event.character == "?":
@@ -471,6 +633,9 @@ class RadioApp(App):
             self.push_screen(Dialog("Open session", message, mode="session", source=self.args.source), self._session)
         elif key == "o":
             self.push_screen(Dialog("Open timeline", "Read a local JSON file offline."), self._open)
+        elif key == "c":
+            self._stop()
+            self.push_screen(ProjectScreen(), self._project_closed)
         elif self.data is not None:
             self._log_key(key)
 
@@ -503,6 +668,8 @@ class RadioApp(App):
         elif key == "u":
             self.data.marked.clear()
             self._render_table(i)
+        elif key == "a":
+            self._add_to_project(i)
         elif key == "p" and (i is not None or self.preview):
             self._play(i)
         elif i is not None:
@@ -542,9 +709,7 @@ def details(data, i):
     if stamp:
         field("UTC", stamp.strftime("%H:%M:%S.%f")[:-3])
         field("Date", stamp.date())
-        # Portable timelines retain provider names but omit recording URLs.
-        published = item.recording_url or any(s in ("openf1", "f1archive") for s in item.sources)
-        field("Timing", item.timing or ("published" if published else "marker"))
+        field("Timing", item.timing_basis)
         if data.timeline.clock:
             clock = data.timeline.clock
             field("Replay", f"{clock.elapsed(stamp):+.3f} s ({clock.phase(stamp)})")
@@ -575,4 +740,7 @@ def details(data, i):
         section("Track activity")
         for note in context(item):
             text.append_text(label(note)).append("\n")
+    if stamp:
+        section("Clip ID")
+        text.append_text(label(item.clip_id, MUTED))
     return text

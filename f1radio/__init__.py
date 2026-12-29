@@ -30,9 +30,13 @@ from f1radio.exceptions import (
 )
 from f1radio.highlights import Highlight, RaceEvent, RadioMoment
 from f1radio.loader import load, _build_clips
-from f1radio.models import Clip, ClipContext, ClipList, Session
+from f1radio.models import Clip, ClipContext, ClipList, PlaybackSource, Session
 from f1radio.providers import sources
 from f1radio.replay import LapBookmark, RadioTimeline
+from f1radio.queries import EventMatch
+from f1radio.availability import availability
+from f1radio.projects import Project, ProjectEntry, Resolution
+from f1radio.schema import json_schema
 from f1radio.clock import ReplayClock, RecordingCalibration, filename_utc
 from f1radio.cues import Cue, CueSheet
 from f1radio.recording import Segment, attach_recording
@@ -46,6 +50,13 @@ __all__ = [
     "coverage",
     "sources",
     "LapBookmark",
+    "EventMatch",
+    "PlaybackSource",
+    "Project",
+    "ProjectEntry",
+    "Resolution",
+    "json_schema",
+    "availability",
     "clear_cache",
     "cache_info",
     "set_cache_dir",

@@ -1,0 +1,419 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "f1radio interchange version 1",
+  "oneOf": [
+    {"$ref": "#/$defs/timeline"},
+    {"$ref": "#/$defs/radio_batch"},
+    {"$ref": "#/$defs/event_matches"},
+    {"$ref": "#/$defs/project"},
+    {"$ref": "#/$defs/project_resolution"},
+    {"$ref": "#/$defs/availability"}
+  ],
+  "$defs": {
+    "instant": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\d[T ]\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?(?:Z|[+-]\\d\\d:[0-5]\\d)$"
+    },
+    "clip_id": {"type": "string", "pattern": "^f1r1_[0-9a-f]{64}$"},
+    "timing": {"enum": ["event", "audio", "published", "marker", "filename", "calibrated"]},
+    "segment": {
+      "type": "object",
+      "required": ["start_seconds", "end_seconds"],
+      "properties": {
+        "start_seconds": {"type": "number", "minimum": 0},
+        "end_seconds": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "recording": {
+      "type": "object",
+      "required": ["sha256", "duration_seconds"],
+      "properties": {
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "duration_seconds": {"type": "number", "exclusiveMinimum": 0},
+        "local_path": {"type": "string", "pattern": "\\S"}
+      },
+      "additionalProperties": false
+    },
+    "cue": {
+      "type": "object",
+      "required": ["driver", "note", "video_id", "video_seconds", "lap"],
+      "properties": {
+        "driver": {"type": "string", "pattern": "\\S"},
+        "note": {"type": "string", "pattern": "\\S"},
+        "video_id": {"type": "string", "pattern": "^[a-zA-Z0-9_-]{11}$"},
+        "video_seconds": {"type": "integer", "minimum": 0, "maximum": 86400},
+        "lap": {"type": "integer", "minimum": 1},
+        "lap_end": {"type": "integer", "minimum": 1},
+        "event_utc": {"$ref": "#/$defs/instant"},
+        "audio_utc": {"$ref": "#/$defs/instant"},
+        "evidence": {"type": "string", "pattern": "\\S"}
+      },
+      "additionalProperties": false
+    },
+    "bookmark": {
+      "type": "object",
+      "required": ["driver", "lap", "note"],
+      "properties": {
+        "driver": {"type": "string", "pattern": "\\S"},
+        "lap": {"type": "integer", "minimum": 1},
+        "note": {"type": "string", "pattern": "\\S"},
+        "local_path": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+      },
+      "additionalProperties": false
+    },
+    "clip": {
+      "type": "object",
+      "required": ["clip_id", "driver", "date"],
+      "properties": {
+        "clip_id": {"$ref": "#/$defs/clip_id"},
+        "driver": {"type": "string", "pattern": "\\S"},
+        "driver_number": {"type": "integer", "minimum": 0},
+        "driver_name": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "team": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "time": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "date": {"$ref": "#/$defs/instant"},
+        "lap": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "recording_url": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "local_path": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "sources": {"type": "array", "items": {"enum": ["openf1", "f1archive", "local"]}},
+        "archive_id": {"type": "integer", "minimum": 1},
+        "note": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "timing": {"$ref": "#/$defs/timing"},
+        "reference": {"$ref": "#/$defs/cue"},
+        "segment": {"$ref": "#/$defs/segment"},
+        "reported_lap": {"type": "integer", "minimum": 0},
+        "elapsed_seconds": {"type": "number"},
+        "phase": {"enum": ["pre", "race", "post"]},
+        "filename_utc": {"$ref": "#/$defs/instant"},
+        "date_minus_filename_seconds": {"type": "number"},
+        "context_position": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "context_stint_number": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "context_tyre_age": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "context_lap_number": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "context_gap_to_leader": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "context_interval_ahead": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "context_compound": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "context_last_lap_time": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "context_best_lap_time": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "context_events": {"type": "array", "items": {"type": "string"}},
+        "context_overtakes": {"type": "array", "items": {"type": "string"}},
+        "context_pit_stops": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "timeline": {
+      "type": "object",
+      "required": ["schema_version", "kind", "year", "race", "session_type", "clips"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 1},
+        "kind": {"const": "timeline"},
+        "year": {"type": "integer"},
+        "race": {"type": "string", "pattern": "\\S"},
+        "session_type": {"type": "string", "pattern": "\\S"},
+        "session_key": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
+        "archive_key": {
+          "anyOf": [{"type": "string", "maxLength": 200, "pattern": "^[0-9]{4}(?:-[a-z0-9]+){2,}$"}, {"type": "null"}]
+        },
+        "clips": {"type": "array", "items": {"$ref": "#/$defs/clip"}},
+        "bookmarks": {"type": "array", "items": {"$ref": "#/$defs/bookmark"}},
+        "bookmark_references": {"type": "array", "items": {"anyOf": [{"$ref": "#/$defs/cue"}, {"type": "null"}]}},
+        "replay_origin": {"$ref": "#/$defs/instant"},
+        "replay_end": {"$ref": "#/$defs/instant"},
+        "recording": {"$ref": "#/$defs/recording"},
+        "total_clips": {"type": "integer", "minimum": 0},
+        "drivers": {"type": "array", "items": {"type": "string"}},
+        "driver_counts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+        "source_report": {"type": "object"},
+        "calibration": {
+          "type": "object",
+          "required": ["rate", "max_error"],
+          "properties": {
+            "rate": {"type": "number", "minimum": 0.99, "maximum": 1.01},
+            "max_error": {"type": "number", "minimum": 0}
+          },
+          "additionalProperties": false
+        }
+      },
+      "dependentRequired": {"replay_end": ["replay_origin"]}
+    },
+    "marker": {
+      "type": "object",
+      "required": ["row", "clip_id", "driver", "driver_number", "lap", "position", "timing"],
+      "properties": {
+        "row": {"type": "integer", "minimum": 1},
+        "clip_id": {"$ref": "#/$defs/clip_id"},
+        "driver": {"type": "string", "pattern": "\\S"},
+        "driver_number": {"type": "integer", "minimum": 0},
+        "lap": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "position": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "timing": {"$ref": "#/$defs/timing"}
+      },
+      "additionalProperties": false
+    },
+    "radio_batch": {
+      "type": "object",
+      "required": ["schema_version", "kind", "utc", "markers"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 1},
+        "kind": {"const": "radio_batch"},
+        "utc": {"$ref": "#/$defs/instant"},
+        "elapsed_seconds": {"type": "number"},
+        "phase": {"enum": ["pre", "race", "post"]},
+        "markers": {"type": "array", "items": {"$ref": "#/$defs/marker"}, "minItems": 1}
+      },
+      "additionalProperties": false,
+      "dependentRequired": {"phase": ["elapsed_seconds"], "elapsed_seconds": ["phase"]}
+    },
+    "match": {
+      "type": "object",
+      "required": [
+        "row",
+        "clip_id",
+        "driver",
+        "driver_number",
+        "lap",
+        "position",
+        "timing",
+        "event_id",
+        "event_utc",
+        "offset_seconds"
+      ],
+      "properties": {
+        "row": {"type": "integer", "minimum": 1},
+        "clip_id": {"$ref": "#/$defs/clip_id"},
+        "driver": {"type": "string", "pattern": "\\S"},
+        "driver_number": {"type": "integer", "minimum": 0},
+        "lap": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "position": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "timing": {"$ref": "#/$defs/timing"},
+        "event_id": {"type": "string", "pattern": "\\S"},
+        "event_utc": {"$ref": "#/$defs/instant"},
+        "offset_seconds": {"type": "number"}
+      },
+      "additionalProperties": false
+    },
+    "event_matches": {
+      "type": "object",
+      "required": ["schema_version", "kind", "matches"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 1},
+        "kind": {"const": "event_matches"},
+        "matches": {"type": "array", "items": {"$ref": "#/$defs/match"}}
+      },
+      "additionalProperties": false
+    },
+    "entry": {
+      "type": "object",
+      "required": [
+        "clip_id",
+        "year",
+        "race",
+        "session_type",
+        "session_key",
+        "archive_key",
+        "driver",
+        "driver_number",
+        "date",
+        "timing_basis",
+        "note",
+        "tags",
+        "favourite",
+        "segment",
+        "trim",
+        "sha256",
+        "duration_seconds"
+      ],
+      "properties": {
+        "clip_id": {"$ref": "#/$defs/clip_id"},
+        "year": {"type": "integer"},
+        "race": {"type": "string", "pattern": "\\S"},
+        "session_type": {"type": "string", "pattern": "\\S"},
+        "session_key": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
+        "archive_key": {
+          "anyOf": [{"type": "string", "maxLength": 200, "pattern": "^[0-9]{4}(?:-[a-z0-9]+){2,}$"}, {"type": "null"}]
+        },
+        "driver": {"type": "string", "pattern": "\\S"},
+        "driver_number": {"type": "integer", "minimum": 0},
+        "date": {"$ref": "#/$defs/instant"},
+        "timing_basis": {"$ref": "#/$defs/timing"},
+        "note": {"type": "string"},
+        "tags": {"type": "array", "items": {"type": "string", "pattern": "\\S"}},
+        "favourite": {"type": "boolean"},
+        "segment": {"anyOf": [{"$ref": "#/$defs/segment"}, {"type": "null"}]},
+        "trim": {"anyOf": [{"$ref": "#/$defs/segment"}, {"type": "null"}]},
+        "sha256": {"anyOf": [{"type": "string", "pattern": "^[0-9a-f]{64}$"}, {"type": "null"}]},
+        "duration_seconds": {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"type": "null"}]}
+      },
+      "additionalProperties": false,
+      "if": {"properties": {"sha256": {"type": "null"}}},
+      "then": {"properties": {"duration_seconds": {"type": "null"}}},
+      "else": {"properties": {"duration_seconds": {"type": "number", "exclusiveMinimum": 0}}}
+    },
+    "project": {
+      "type": "object",
+      "required": ["schema_version", "kind", "title", "entries"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 1},
+        "kind": {"const": "project"},
+        "title": {"type": "string", "pattern": "\\S"},
+        "entries": {"type": "array", "items": {"$ref": "#/$defs/entry"}}
+      },
+      "additionalProperties": false
+    },
+    "resolved_entry": {
+      "type": "object",
+      "required": [
+        "clip_id",
+        "year",
+        "race",
+        "session_type",
+        "session_key",
+        "archive_key",
+        "driver",
+        "driver_number",
+        "date",
+        "timing_basis",
+        "note",
+        "tags",
+        "favourite",
+        "segment",
+        "trim",
+        "sha256",
+        "duration_seconds",
+        "status"
+      ],
+      "properties": {
+        "clip_id": {"$ref": "#/$defs/clip_id"},
+        "year": {"type": "integer"},
+        "race": {"type": "string", "pattern": "\\S"},
+        "session_type": {"type": "string", "pattern": "\\S"},
+        "session_key": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
+        "archive_key": {
+          "anyOf": [{"type": "string", "maxLength": 200, "pattern": "^[0-9]{4}(?:-[a-z0-9]+){2,}$"}, {"type": "null"}]
+        },
+        "driver": {"type": "string", "pattern": "\\S"},
+        "driver_number": {"type": "integer", "minimum": 0},
+        "date": {"$ref": "#/$defs/instant"},
+        "timing_basis": {"$ref": "#/$defs/timing"},
+        "note": {"type": "string"},
+        "tags": {"type": "array", "items": {"type": "string", "pattern": "\\S"}},
+        "favourite": {"type": "boolean"},
+        "segment": {"anyOf": [{"$ref": "#/$defs/segment"}, {"type": "null"}]},
+        "trim": {"anyOf": [{"$ref": "#/$defs/segment"}, {"type": "null"}]},
+        "sha256": {"anyOf": [{"type": "string", "pattern": "^[0-9a-f]{64}$"}, {"type": "null"}]},
+        "duration_seconds": {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"type": "null"}]},
+        "status": {"enum": ["missing", "mismatched", "ambiguous", "ready"]}
+      },
+      "additionalProperties": false,
+      "if": {"properties": {"sha256": {"type": "null"}}},
+      "then": {"properties": {"duration_seconds": {"type": "null"}}},
+      "else": {"properties": {"duration_seconds": {"type": "number", "exclusiveMinimum": 0}}}
+    },
+    "project_resolution": {
+      "type": "object",
+      "required": ["schema_version", "kind", "title", "entries"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 1},
+        "kind": {"const": "project_resolution"},
+        "title": {"type": "string", "pattern": "\\S"},
+        "entries": {"type": "array", "items": {"$ref": "#/$defs/resolved_entry"}}
+      },
+      "additionalProperties": false
+    },
+    "audio_sample": {
+      "type": "object",
+      "required": ["clip_id", "sources", "cached", "download_attempted", "valid", "decode", "http_status", "status"],
+      "properties": {
+        "clip_id": {"$ref": "#/$defs/clip_id"},
+        "sources": {"type": "array", "items": {"enum": ["openf1", "f1archive", "local"]}},
+        "cached": {"type": "boolean"},
+        "download_attempted": {"type": "boolean"},
+        "valid": {"type": "boolean"},
+        "decode": {"enum": ["no decoder", "timeout", "error", "failed", "decoded", "skipped"]},
+        "http_status": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "status": {"type": "string", "pattern": "\\S"}
+      },
+      "additionalProperties": false
+    },
+    "audio_report": {
+      "type": "object",
+      "required": ["status", "requested", "sample", "checked", "cached", "download_attempts", "valid", "decoded"],
+      "properties": {
+        "status": {"type": "string", "pattern": "\\S"},
+        "requested": {"type": "integer", "minimum": 0, "maximum": 10},
+        "sample": {"type": "array", "items": {"$ref": "#/$defs/audio_sample"}, "maxItems": 10},
+        "checked": {"type": "integer", "minimum": 0},
+        "cached": {"type": "integer", "minimum": 0},
+        "download_attempts": {"type": "integer", "minimum": 0},
+        "valid": {"type": "integer", "minimum": 0},
+        "decoded": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "provider": {
+      "type": "object",
+      "required": ["status", "http_status", "listed", "shared", "unique", "audio"],
+      "properties": {
+        "status": {"type": "string", "pattern": "\\S"},
+        "http_status": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "listed": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "shared": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "unique": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "audio": {
+          "type": "object",
+          "required": ["checked", "cached", "download_attempts", "valid", "decoded"],
+          "properties": {
+            "checked": {"type": "integer", "minimum": 0},
+            "cached": {"type": "integer", "minimum": 0},
+            "download_attempts": {"type": "integer", "minimum": 0},
+            "valid": {"type": "integer", "minimum": 0},
+            "decoded": {"type": "integer", "minimum": 0}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "availability": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "kind",
+        "year",
+        "race",
+        "session_type",
+        "date_start",
+        "checked_at",
+        "offline",
+        "status",
+        "listed",
+        "shared",
+        "conflicts",
+        "providers",
+        "audio"
+      ],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 1},
+        "kind": {"const": "availability"},
+        "year": {"type": "integer"},
+        "race": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "session_type": {"type": "string", "pattern": "\\S"},
+        "date_start": {"anyOf": [{"$ref": "#/$defs/instant"}, {"type": "null"}]},
+        "checked_at": {"$ref": "#/$defs/instant"},
+        "offline": {"type": "boolean"},
+        "status": {"type": "string", "pattern": "\\S"},
+        "listed": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "shared": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "conflicts": {"type": "integer", "minimum": 0},
+        "providers": {
+          "type": "object",
+          "required": ["openf1", "f1archive"],
+          "properties": {"openf1": {"$ref": "#/$defs/provider"}, "f1archive": {"$ref": "#/$defs/provider"}},
+          "additionalProperties": false
+        },
+        "audio": {"$ref": "#/$defs/audio_report"}
+      },
+      "additionalProperties": false
+    }
+  }
+}

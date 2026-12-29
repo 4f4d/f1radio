@@ -36,13 +36,19 @@ def check(expected):
             "year": 2026, "race": "Example Grand Prix", "session_type": "Race",
             "clips": [
                 {"driver": "ABC", "date": "2026-06-01T13:00:00Z"},
+                {"driver": "ABC", "date": "2026-06-01T13:00:00Z"},
                 {"driver": "XYZ", "date": "2026-06-01T13:01:00Z"},
             ],
         }), encoding="utf-8")
         output = cli("timeline", str(path), "--at", "2026-06-01T13:00:00Z")
         if "ABC" not in output or "XYZ" in output:
             raise SystemExit("Installed CLI did not respect the replay timestamp")
-    print(f"Passed installed package, CLI and timeline checks for {expected}")
+        batch = json.loads(cli("timeline", str(path), "--at", "2026-06-01T13:00:00Z", "--jsonl"))
+        if len({marker["clip_id"] for marker in batch["markers"]}) != 2:
+            raise SystemExit("Equal-time markers lost their identities")
+        if json.loads(cli("schema", "radio_batch")) != f1radio.json_schema("radio_batch"):
+            raise SystemExit("Installed JSON schema mismatch")
+    print(f"Passed installed package, CLI, schema and timeline checks for {expected}")
 
 
 if __name__ == "__main__":

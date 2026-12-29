@@ -159,7 +159,8 @@ class CueSheet:
             else:
                 bookmarks.append(row)
                 references.append(cue.to_dict())
-        result = dict(self._identity(), clips=clips, bookmarks=bookmarks)
+        from f1radio.schema import mark_timeline
+        result = mark_timeline(dict(self._identity(), clips=clips, bookmarks=bookmarks))
         if references:
             # The 1.4 bookmark reader strictly checks each row's keys.
             result["bookmark_references"] = references

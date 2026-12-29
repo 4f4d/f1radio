@@ -18,12 +18,15 @@ from f1radio.audio import valid_audio
 from f1radio.cache import CACHE_FORMAT_VERSION, CacheManager, get_cache_dir
 from f1radio.clock import ReplayClock
 from f1radio.exceptions import CacheError
-from f1radio.models import Clip, ClipContext, ClipList
+from f1radio.identity import row_id
+from f1radio.models import Clip, ClipContext, ClipList, PlaybackSource
 from f1radio.recording import Recording, Segment, reject_whole_recording
+from f1radio.schema import check_timeline, mark_timeline
 from f1radio.utils import _parse_iso_datetime
 
 if TYPE_CHECKING:
     from f1radio.cues import Cue
+    from f1radio.queries import EventMatch
 
 
 def _context(row, index):
@@ -129,6 +132,10 @@ class LapBookmark:
     def audio_available(self) -> bool:
         return bool(self.local_path and valid_audio(self.local_path))
 
+    def playback_source(self) -> Optional[PlaybackSource]:
+        """Return a validated local MP3 for a host player."""
+        return PlaybackSource._local(self.local_path)
+
     def play(self, block: bool = True) -> None:
         """Play only an attached, still-valid local MP3."""
         from f1radio.exceptions import PlaybackError
@@ -185,9 +192,11 @@ class RadioTimeline:
         return cls._from_data(_read_json(source), source.resolve().parent)
 
     @classmethod
-    def _from_data(cls, data, directory):
+    def _from_data(cls, data, directory, *, identity_data=None):
         if not isinstance(data, dict) or ("clips" not in data and "bookmarks" not in data):
             raise ValueError("Expected a clips or bookmarks array")
+        check_timeline(data)
+        original = data if identity_data is None else identity_data
         if not isinstance(data.get("clips", []), list):
             raise ValueError("Expected a clips array")
         if not isinstance(data.get("bookmarks", []), list):
@@ -216,6 +225,10 @@ class RadioTimeline:
             if archive_key:
                 return _archive_audio_root(year, race, kind, archive_key)
             return None
+
+        @cache
+        def inspect_local(path):
+            return Recording.inspect(Path(path))
 
         clock = None
         if "replay_origin" in data or "replay_end" in data:
@@ -250,6 +263,9 @@ class RadioTimeline:
             if note is not None and not isinstance(note, str):
                 raise ValueError(f"Clip {index} has invalid note")
             timing = row.get("timing")
+            url = row.get("recording_url")
+            if timing is None and isinstance(url, str) and url.startswith("https://livetiming.formula1.com/static/"):
+                timing = "published"
             if timing not in (None, "event", "audio", "published", "marker", "filename", "calibrated"):
                 raise ValueError(f"Clip {index} has invalid timing")
             sources = row.get("sources", [])
@@ -275,11 +291,19 @@ class RadioTimeline:
                 if recording and segment.end_seconds > recording.duration_seconds:
                     raise ValueError("Segment ends beyond the recording duration")
             audio = _local_audio(row.get("local_path"), directory, cache_audio_root)
+            # Bind legacy local identity to this exact edition, including
+            # the interval between reading the manifest and pressing play.
+            media = None
+            if audio and "clip_id" not in row and not row.get("recording_url"):
+                media = inspect_local(audio)
+            clip_id = row_id(original, original["clips"][index], index,
+                             audio_sha=media.sha256 if media else None)
             clips.append(Clip(driver, number, row.get("driver_name") or driver, row.get("team") or "",
                               row.get("time") or stamp.strftime("%H:%M:%S UTC"), date,
                               lap, "", audio, context, note=note, sources=tuple(sources),
                               archive_id=archive_id, timing=timing, reference=reference,
-                              segment=segment, _recording=recording if segment else None))
+                              segment=segment, _recording=recording if segment else None,
+                              clip_id=clip_id, _local_media=media))
         if recording and not any(c.segment for c in clips):
             raise ValueError("A recording needs at least one segment")
         rows = data.get("bookmarks", [])
@@ -323,7 +347,27 @@ class RadioTimeline:
             ]
         if self.recording:
             result["recording"] = self.recording.portable()
-        return result
+        return mark_timeline(result)
+
+    def between(self, previous_utc: datetime, current_utc: datetime, *, driver=None) -> ClipList:
+        """All markers in (previous, current], including every tied recording."""
+        from f1radio.queries import between
+        return between(self, previous_utc, current_utc, driver=driver)
+
+    def between_elapsed(self, previous_seconds: float, current_seconds: float, *, driver=None) -> ClipList:
+        """Frame query in seconds relative to this timeline's replay origin."""
+        from f1radio.queries import between_elapsed
+        return between_elapsed(self, previous_seconds, current_seconds, driver=driver)
+
+    def match_events(self, events, *, before: float = 5, after: float = 15) -> list[EventMatch]:
+        """Match local event mappings using an inclusive window in seconds."""
+        from f1radio.queries import match_events
+        return match_events(self, events, before=before, after=after)
+
+    def batches(self, *, at=None, elapsed=None, post_race=False):
+        """Iterate portable batches by UTC instant, preserving ties."""
+        from f1radio.queries import batches
+        return batches(self, at=at, elapsed=elapsed, post_race=post_race)
 
     def visible_at_elapsed(self, seconds: float) -> ClipList:
         """Use the stored replay clock. Stop at the last frame on overshoot."""

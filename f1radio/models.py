@@ -77,6 +77,24 @@ class ClipContext:
         return f"<ClipContext: {' | '.join(parts)}>" if parts else "<ClipContext: no data>"
 
 
+@dataclass(frozen=True)
+class PlaybackSource:
+    """A private local MP3 with optional half-open playback bounds in seconds."""
+
+    path: str = field(repr=False)
+    start: float = 0.0
+    end: Optional[float] = None
+
+    @classmethod
+    def _local(cls, path: Optional[str]) -> Optional[PlaybackSource]:
+        from pathlib import Path
+        from f1radio.audio import valid_audio
+
+        if not path or Path(path).is_symlink() or not valid_audio(path):
+            return None
+        return cls(str(Path(path).resolve()))
+
+
 @dataclass
 class Clip:
     """A single team radio clip with metadata and race context."""
@@ -105,6 +123,38 @@ class Clip:
     segment: Optional[Segment] = None
     _recording: Optional[Recording] = field(default=None, repr=False, compare=False)
 
+    _local_media: Optional[Recording] = field(default=None, repr=False, compare=False)
+    _cache_path: Optional[str] = field(default=None, repr=False, compare=False)
+    clip_id: str = field(default="", compare=False)
+
+    def __post_init__(self):
+        from f1radio.identity import recording_id, validate_clip_id
+        if self.clip_id == "":
+            self.clip_id = recording_id(self.recording_url)
+        else:
+            validate_clip_id(self.clip_id)
+
+    @property
+    def timing_basis(self) -> str:
+        """How to interpret this marker's UTC, independently of playback time."""
+        if self.timing:
+            return self.timing
+        published = self.recording_url or any(s in ("openf1", "f1archive") for s in self.sources)
+        return "published" if published else "marker"
+
+    def playback_source(self) -> Optional[PlaybackSource]:
+        """Return a validated source for an embedded player, without fetching or playing."""
+        from pathlib import Path
+        if not self.segment:
+            if self._local_media:
+                path = self._local_media.path
+                return PlaybackSource(path) if path and path == self.local_path else None
+            return PlaybackSource._local(self.local_path)
+        path = self.recording_path
+        if not path or not self._recording or self.segment.end_seconds > self._recording.duration_seconds:
+            return None
+        return PlaybackSource(str(Path(path).resolve()), self.segment.start_seconds, self.segment.end_seconds)
+
     @property
     def recording_path(self) -> Optional[str]:
         """Only a matching local file can supply a bounded segment."""
@@ -116,6 +166,8 @@ class Clip:
         from f1radio.audio import valid_audio
         if self.segment:
             return self.recording_path is not None
+        if self._local_media:
+            return self.playback_source() is not None
         return bool(self.local_path and valid_audio(self.local_path))
 
     def download(self, *, force_refresh: bool = False) -> str:
@@ -143,7 +195,8 @@ class Clip:
                 raise CacheError("The cache changed. Reload the session first.")
             if not cache.download_mp3(self.recording_url, self._download_target, force_refresh,
                                       mirror=self._mirror_url):
-                raise PlaybackError("Recording unavailable. No local file was replaced.")
+                raise PlaybackError("Recording unavailable. No local file was replaced.",
+                                    status_code=getattr(client, "_media_stop_status", None))
         self.local_path = self._download_target
         return self.local_path
 
@@ -169,6 +222,7 @@ class Clip:
     def to_dict(self) -> Dict[str, Any]:
         """Flatten clip + context into a single dict."""
         d = {
+            "clip_id": self.clip_id,
             "driver": self.driver,
             "driver_number": self.driver_number,
             "driver_name": self.driver_name,

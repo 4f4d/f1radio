@@ -13,20 +13,24 @@ Screen { background: $radio-ink; color: $radio-paper; }
 #workspace { height: 1fr; }
 #listing { width: 1fr; padding: 0 1; }
 #summary { height: 3; padding: 1; }
-#table {
+DataTable {
     background: $radio-ink;
     color: $radio-paper;
     scrollbar-size: 1 1;
     scrollbar-color: #455468;
     scrollbar-background: $radio-ink;
 }
-#table > .datatable--header { background: $radio-rail; color: #acbacc; text-style: bold; }
-#table:focus > .datatable--cursor, #table > .datatable--cursor {
+DataTable > .datatable--header { background: $radio-rail; color: #acbacc; text-style: bold; }
+DataTable:focus > .datatable--cursor, DataTable > .datatable--cursor {
     background: #313d4d;
     color: white;
     text-style: bold;
 }
-#table > .datatable--hover { background: #232c37; }
+DataTable > .datatable--hover { background: #232c37; }
+#project-title { height: 3; padding: 1 2; background: $radio-panel; text-overflow: ellipsis; }
+#entries { height: 1fr; margin: 0 1; }
+#project-status { padding: 0 2; max-height: 3; }
+#project-keys { padding: 0 2; background: $radio-rail; }
 #inspector {
     width: 37;
     height: 1fr;
