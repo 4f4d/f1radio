@@ -8,6 +8,10 @@ Search F1 team radio in a terminal or from Python. Find selected calls from a ra
 
 [Try a search](https://4f4d.github.io/f1radio/#demo) · [Install options](https://github.com/4f4d/f1radio/blob/main/docs/installation.md) · [User guide](https://github.com/4f4d/f1radio/blob/main/docs/usage.md) · [Python integration](https://github.com/4f4d/f1radio/blob/main/docs/integration.md) · [Releases](https://github.com/4f4d/f1radio/releases)
 
+[![Watch Forecast, a 50-second f1radio walkthrough](https://raw.githubusercontent.com/4f4d/f1radio/main/site/films/banner.jpg)](https://4f4d.github.io/f1radio/films.html#forecast)
+
+A driver asks to pit. What did the engineer say 90 seconds earlier? [Forecast (0:50)](https://4f4d.github.io/f1radio/films.html#forecast) shows how to find both calls in the terminal and export subtitles and an edit list. The walkthrough uses fictional radio and includes English captions and a transcript.
+
 ## Try it offline
 
 Use Python 3.9 or later in a virtual environment.

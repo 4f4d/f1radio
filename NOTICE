@@ -20,11 +20,17 @@ grant permission to redistribute recordings or timing data.
 Optional 2026 race timing uses the TracingInsights public dataset
 (https://github.com/TracingInsights/2026). Video references link to the
 official Formula 1 channel (https://www.youtube.com/@Formula1).
-The video host controls availability. No video or transcript is included.
+The video host controls availability. The Python package does not include
+these videos, their transcripts or provider recordings.
 
 The Apache 2.0 license covers the source code. It does not grant rights
-to Formula 1 data, branding, recordings or third-party media. No recordings
-are included. Use and share only material for which you have permission.
-See https://www.formula1.com/en/toolbar/guidelines.html for rights guidance.
+to Formula 1 data, branding, recordings or third-party media. Use and share
+only material for which you have permission. See
+https://www.formula1.com/en/information/guidelines.4EOKE9RRqevL4niTK9kWyt
+for rights guidance.
+
+The website walkthroughs use fictional radio and synthetic voices. For
+photography, footage, field recordings, adaptations and their licences, see
+https://4f4d.github.io/f1radio/films.html#credits.
 
 This project is unofficial and is not affiliated with the Formula 1 companies.
