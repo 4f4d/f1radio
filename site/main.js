@@ -15,7 +15,26 @@ lapFilter.addEventListener("change", updateCounts);
 lapFilter.parentElement.hidden = false;
 updateCounts();
 
+// Stack inert versions in the same grid cell so the tallest wrapping wins,
+// including after a font loads or the reader changes the text size.
+function reserveSpace(element, values, render = (node, value) => { node.textContent = value; }) {
+  const stack = document.createElement("div");
+  stack.className = "variants";
+  element.before(stack);
+  stack.append(element);
+  for (const value of values) {
+    const size = element.cloneNode(false);
+    size.removeAttribute("id");
+    size.inert = true;
+    size.setAttribute("aria-hidden", "true");
+    render(size, value);
+    stack.append(size);
+  }
+}
+
 const packageChoice = document.querySelector("#package");
+const installCode = document.querySelector("#setup code");
+const installNote = document.querySelector("#setup .note");
 const installNotes = {
   "": "Search existing transcripts, check historical sessions and export subtitles. The offline demo works with this install.",
   tui: "Includes Textual and whole-clip playback. Run f1radio demo --tui to explore the keyboard controls. The fictional session is silent.",
@@ -25,12 +44,15 @@ const installNotes = {
   semantic: "Add an optional MiniLM encoder to ranked search. Prepare its model files separately. The built-in rules work with the base install.",
   all: "Includes the browser, playback, Whisper and MiniLM dependencies. Install FFmpeg and prepare the models separately.",
 };
-function showInstall() {
-  const extra = packageChoice.value;
-  formatCommand(document.querySelector("#setup code"),
-    "python -m pip install " + (extra ? '"f1radio[' + extra + ']"' : "f1radio"));
-  document.querySelector("#setup .note").textContent = installNotes[extra];
+function installCommand(extra) {
+  return "python -m pip install " + (extra ? '"f1radio[' + extra + ']"' : "f1radio");
 }
+function showInstall() {
+  formatCommand(installCode, installCommand(packageChoice.value));
+  installNote.textContent = installNotes[packageChoice.value];
+}
+reserveSpace(installCode, Object.keys(installNotes).map(installCommand), formatCommand);
+reserveSpace(installNote, Object.values(installNotes));
 packageChoice.addEventListener("change", showInstall);
 packageChoice.parentElement.hidden = false;
 showInstall();
@@ -95,10 +117,10 @@ document.querySelector(".transport").hidden = false;
 
 // Captured outputs from the bundled five-call example. No model or server in the browser.
 const calls = [
-  ["AAA", "Box this lap."],
-  ["BBB", "Do not box, stay out."],
-  ["AAA", "Save fuel into the hairpin."],
-  ["BBB", "Lift and coast through six."],
+  ["AAA", "", "Box", " this lap."],
+  ["BBB", "Do not ", "box", ", stay out."],
+  ["AAA", "", "Save fuel", " into the hairpin."],
+  ["BBB", "", "Lift and coast", " through six."],
 ];
 const searches = {
   "save fuel": {
@@ -121,7 +143,7 @@ const searches = {
 
 // Keep flags and file names together when a command wraps on a phone.
 function formatCommand(element, command) {
-  const parts = command.split(/("[^"\n]*"|\S*[-/]\S*)/g);
+  const parts = command.split(/("[^"\n]*"|--library \S+|\S*[-/]\S*)/g);
   element.replaceChildren(...parts.map((part, i) => {
     if (i % 2 === 0) return part;
     const token = document.createElement("span");
@@ -129,32 +151,50 @@ function formatCommand(element, command) {
     return token;
   }));
 }
-for (const element of document.querySelectorAll(".cmd code")) {
+for (const element of document.querySelectorAll(".cmd > code")) {
   formatCommand(element, element.textContent);
 }
 
-function showResults() {
-  const query = document.querySelector('[name="query"]:checked').value;
-  const mode = document.querySelector('[name="mode"]:checked').value;
-  const [rows, reason] = searches[query][mode];
-  formatCommand(document.querySelector("#command"),
-    'f1radio search "' + query + '"' + (mode === "ranked" ? " --semantic" : "") + " --library radio-demo/drafts");
-  document.querySelector("#why").textContent = reason;
-  document.querySelector("#result-count").textContent = rows.length === 1 ? "1 match" : rows.length + " matches";
-  const results = document.querySelector("#results");
+function searchCommand(query, mode) {
+  return 'f1radio search "' + query + '"' + (mode === "ranked" ? " --semantic" : "") + " --library radio-demo/drafts";
+}
+function renderCalls(results, rows) {
   results.replaceChildren();
   for (const index of rows) {
+    const [driver, before, match, after] = calls[index];
     const row = document.createElement("li");
     const car = document.createElement("span");
-    car.textContent = calls[index][0];
+    car.textContent = driver;
+    const phrase = document.createElement("mark");
+    phrase.textContent = match;
+    const text = document.createElement("span");
+    text.append(before, phrase, after);
     const line = document.createElement("samp");
-    line.append(car, calls[index][1]);
+    line.append(car, text);
     row.append(line);
     results.append(row);
   }
 }
 
 const filters = document.querySelector(".filters");
+const command = document.querySelector("#command");
+const results = document.querySelector("#results");
+const why = document.querySelector("#why");
+const variants = Object.entries(searches).flatMap(([query, modes]) =>
+  Object.entries(modes).map(([mode, [rows, reason]]) => ({ command: searchCommand(query, mode), rows, reason })));
+reserveSpace(command, variants.map(item => item.command), formatCommand);
+reserveSpace(results, variants.map(item => item.rows), renderCalls);
+reserveSpace(why, variants.map(item => item.reason));
+
+function showResults() {
+  const query = filters.querySelector('[name="query"]:checked').value;
+  const mode = filters.querySelector('[name="mode"]:checked').value;
+  const [rows, reason] = searches[query][mode];
+  formatCommand(command, searchCommand(query, mode));
+  why.textContent = reason;
+  document.querySelector("#result-count").textContent = rows.length === 1 ? "1 match" : rows.length + " matches";
+  renderCalls(results, rows);
+}
 filters.addEventListener("change", showResults);
 filters.hidden = false;
 showResults();
