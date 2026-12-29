@@ -627,6 +627,7 @@ def main(argv: list[str] | None = None) -> None:
     scope.add_argument("--post-race", action="store_true", help="Only show markers after the final frame")
     _sync_commands(subparsers)
     from f1radio.availability import register_commands as register_availability
+    from f1radio.demo import register_commands as register_demo
     from f1radio.local_cache import register_commands as register_cache
     from f1radio.queries import register_commands as register_queries
     from f1radio.project_cli import register_commands as register_projects
@@ -635,6 +636,7 @@ def main(argv: list[str] | None = None) -> None:
     for module in (speech, transcription, search, review, subtitles, quality, index, conversations, benchmark):
         module.register_commands(subparsers)
     register_schema(subparsers)
+    register_demo(subparsers)
     register_availability(subparsers)
     register_cache(subparsers)
     register_queries(subparsers)

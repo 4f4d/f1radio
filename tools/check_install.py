@@ -53,7 +53,17 @@ def check(expected):
         ranked = json.loads(cli("search", "box", "--semantic", "--offline", "--library", folder, "--json"))
         if ranked["kind"] != "ranked_results" or ranked["hits"] or ranked["schema_version"] != 2:
             raise SystemExit("Empty local ranked search returned unexpected results")
-    print(f"Passed installed package, CLI, schema and timeline checks for {expected}")
+        tour = cli("demo")
+        if "Lift and coast through six." not in tour or "5 fictional calls" not in tour:
+            raise SystemExit("Installed offline demo mismatch")
+        cli("demo", "--output", "radio-demo")
+        saved = Path(folder) / "radio-demo"
+        cues = f1radio.parse_subtitles((saved / "fuel.srt").read_text(encoding="utf-8"), "srt")
+        if len(cues) != 2 or [cue.start for cue in cues] != [0, 2.5]:
+            raise SystemExit("Unexpected demo subtitle timings")
+        if len(f1radio.Project.from_file(saved / "fuel.json").entries) != 2:
+            raise SystemExit("Unexpected demo project")
+    print(f"Passed installed package, CLI, schema, timeline and demo checks for {expected}")
 
 
 if __name__ == "__main__":

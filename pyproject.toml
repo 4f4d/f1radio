@@ -12,7 +12,7 @@ requires-python = ">=3.9"
 authors = [
     {name = "4f4d"},
 ]
-keywords = ["formula1", "f1", "team-radio", "motorsport", "openf1", "racing"]
+keywords = ["formula1", "f1", "team-radio", "motorsport", "openf1", "racing", "subtitles", "transcription", "cli"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -53,16 +53,16 @@ dev = [
 f1radio = "f1radio.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/4f4d/f1radio"
+Homepage = "https://4f4d.github.io/f1radio/"
 Repository = "https://github.com/4f4d/f1radio"
 Issues = "https://github.com/4f4d/f1radio/issues"
-Documentation = "https://github.com/4f4d/f1radio#readme"
+Documentation = "https://github.com/4f4d/f1radio/blob/main/docs/usage.md"
 
 [tool.hatch.version]
 path = "f1radio/_version.py"
 
 [tool.hatch.build]
-exclude = ["/plans", "/dist", "**/.cache", "**/__pycache__", "*.mp3"]
+exclude = ["/site", "/plans", "/dist", "**/.cache", "**/__pycache__", "*.mp3"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["f1radio"]

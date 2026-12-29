@@ -125,7 +125,8 @@ class ProjectScreen(ModalScreen):
         yield DataTable(id="entries", cursor_type="row", cursor_foreground_priority="renderable")
         yield Static(id="project-status")
         yield Static(Text.assemble(
-            keys(("o", "Open"), ("s", "Save as"), ("Esc", "Back")), "\n",
+            (keys(("Esc", "Back")) if self.app.demo_query else
+             keys(("o", "Open"), ("s", "Save as"), ("Esc", "Back"))), "\n",
             keys(("↑↓", "Select"), ("u/d", "Move"), ("x", "Remove")),
         ), id="project-keys")
 
@@ -195,6 +196,12 @@ class ProjectScreen(ModalScreen):
         key = event.key
         entries = self.app.project.entries
         row = self.table.cursor_row
+        if self.app.demo_query and key in ("o", "s", "p"):
+            message = ("These fictional calls have no audio." if key == "p" else
+                       "Temporary edits. Run f1radio demo --output DIR for a fresh example.")
+            self._refresh_entries(row, message)
+            event.stop()
+            return
         if key == "escape":
             self.dismiss()
         elif key == "o":
@@ -230,6 +237,7 @@ class RadioApp(App):
     def __init__(self, args):
         super().__init__()
         self.args = args
+        self.demo_query = getattr(args, "demo_query", None)
         self.offline = args.offline or bool(args.file)
         self.data = None
         self.catalog = []
@@ -264,6 +272,14 @@ class RadioApp(App):
         self.notice = self.query_one("#notice", Static)
         self.narrow = self.size.width < 99
         self.inspector.set_class(self.narrow, "expanded")
+        if self.demo_query:
+            # A demo never opens the user's session catalog, even briefly.
+            from f1radio.transcript_tui import SpeechScreen
+
+            screen = SpeechScreen()
+            self.push_screen(screen, self.exit)
+            self.call_after_refresh(self._start_demo, screen)
+            return
         self._library()
         args = self.args
         if args.file:
@@ -271,6 +287,12 @@ class RadioApp(App):
         elif args.session_key or args.year:
             self._open(Lookup(args.year, args.race, args.session, args.source,
                               self.offline, args.basic, args.session_key))
+
+    async def _start_demo(self, screen):
+        with screen.phrase.prevent(Input.Changed):
+            screen.phrase.value = self.demo_query
+        await screen._search()
+        screen._message("Fictional calls, no audio. F2 ranks by meaning. Esc exits the demo.")
 
     def _library(self):
         self._stop()

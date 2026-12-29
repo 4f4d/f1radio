@@ -127,6 +127,9 @@ class PreviewScreen(ModalScreen):
             self.playing[1].stop()
 
     def _play(self, hit, pick):
+        if self.app.demo_query:
+            self._message("These fictional calls have no audio.")
+            return
         timelines = [self.app.data.timeline] if self.app.data else []
         player = Preview()
         self.playing = (hit, player)
@@ -525,7 +528,8 @@ class SpeechScreen(PreviewScreen):
     def _append(self, entries):
         self.app.project.entries.extend(entries)
         self.app.project_dirty = True
-        self._message(f"Added to project ({len(self.app.project.entries)} total). Press c to save.")
+        action = "view the temporary project" if self.app.demo_query else "save"
+        self._message(f"Added to project ({len(self.app.project.entries)} total). Press c to {action}.")
 
     async def on_key(self, event):
         key = event.key

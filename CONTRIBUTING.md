@@ -1,49 +1,64 @@
-# Contributing
+# Contributing to f1radio
 
-Thanks for your interest in contributing to f1radio.
+You can reproduce bugs, improve examples and test replay or transcript changes with fictional data. No recording, provider account or speech model is needed for the checks below.
 
-## Getting Started
+## Pick a starting point
 
-```bash
+Search [open issues](https://github.com/4f4d/f1radio/issues) for related work or browse [good first issues](https://github.com/4f4d/f1radio/labels/good%20first%20issue). For a bug, include a minimal command or Python snippet, the expected result, the actual result, your OS, `python --version` and `f1radio --version`. For a feature, show an example of the task you want to complete.
+
+Use invented driver codes, timestamps and captions. Remove private paths, tokens and recording URLs from logs and screenshots. Keep recordings, real transcripts, caches and local indexes out of issues and pull requests. See the [media notice](NOTICE).
+
+## Set up a checkout
+
+Use Python 3.9 or later. If you plan to open a pull request from a fork, clone your fork instead.
+
+```sh
 git clone https://github.com/4f4d/f1radio.git
 cd f1radio
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
 ```
 
-## Running Tests
+In Windows PowerShell, replace the activation line with `.\.venv\Scripts\Activate.ps1`. The development extra includes pytest, API mocks and the terminal UI.
 
-```bash
-pytest
-```
+## Run a focused test
 
-## Guidelines
+From the repository root, choose the test closest to your change.
 
-- Keep API calls minimal — cache everything you can
-- Rate limiting must never be weakened
-- New features behind optional extras where possible
-- Tests for any new functionality
+| Area | Starting point | Command |
+| --- | --- | --- |
+| Session selection | [Meeting and session matching](f1radio/resolver.py) | `python -m pytest tests/test_resolver.py` |
+| Clip filters | [ClipList](f1radio/models.py) | `python -m pytest tests/test_models.py tests/test_utils.py` |
+| Caption import and export | [Subtitle parser and renderer](f1radio/subtitles.py) | `python -m pytest tests/test_subtitles.py` |
 
-## Reporting Issues
+Add tests for new behavior. For a bug fix, reproduce the failure in a test and run it again after the fix. Use [shared fixtures](tests/conftest.py) or small in-memory examples. Use pytest's `tmp_path` for files and mock provider responses.
 
-Use [GitHub Issues](https://github.com/4f4d/f1radio/issues). Include:
-- Python version
-- f1radio version (`f1radio.__version__`)
-- What you expected vs what happened
+Minimize provider requests, reuse cached responses and preserve rate limits. Put optional dependencies in extras so the base install stays small.
 
-## License
-
-By contributing, you agree that your contributions will be licensed under Apache 2.0.
+Run `python -m pytest` for the full suite. [CI](.github/workflows/tests.yml) runs it on Ubuntu with Python 3.9 through 3.14. In your pull request, explain the change, link any related issue and list the commands you ran, their results and any checks you skipped.
 
 ## Verify an installed wheel
 
-Build a wheel with `python -m build` and check its metadata with `python -m twine check --strict dist/*`. Install the exact wheel in a fresh virtual environment with its dependencies. From the repository root, use that environment's Python to run the following commands, replacing the example version as needed.
+For packaging changes, start with a clean output directory. Build and check the distributions from the repository root.
 
 ```sh
-python -I tools/check_install.py 2.0.0
+python -m pip install build twine
+python -m build
+python -m twine check --strict dist/*
+```
+
+Activate a fresh virtual environment. Run `python -m pip install` followed by the exact path to the wheel in `dist/`. From the repository root, use that environment's Python for the checks below. For another release, replace `2.1.0` with the expected version from [the version file](f1radio/_version.py).
+
+```sh
+python -I tools/check_install.py 2.1.0
 python -I examples/offline_replay.py
 python -I examples/offline_transcripts.py
 python -I examples/offline_analysis.py
 ```
 
-The first check compares the installed package, distribution metadata and command-line version, then checks a timeline cutoff, simultaneous clip IDs and the installed JSON schema. A wrong version must fail. The second prints the visible drivers before and after a rewind. The third checks a fictional caption search and repeated project cut. The fourth ranks opposite calls, reviews one and exports a conversation. All four use temporary files with fictional markers and work without a network connection or audio device.
+The first check compares the installed package, metadata and CLI version. It verifies timeline cutoffs, simultaneous clip IDs, schemas and an empty ranked search. A wrong version must fail. The examples exercise rewinding, caption search, repeated cuts and review of a fictional exchange. All four checks use temporary files and run offline.
+
+## License
+
+By contributing, you agree that your contributions will be licensed under the [Apache License 2.0](LICENSE).

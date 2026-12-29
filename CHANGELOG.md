@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-29
+
+- Run `f1radio demo` to compare literal and ranked matches, inspect a disputed word and build a two-call subtitle project from five fictional calls. The base package works offline without recordings or models.
+- Use `f1radio demo --tui` for the interactive browser or `f1radio demo --output radio-demo` to keep a separate library, project and SRT file.
+- Explore published radio from the 2025 Australian GP on the [project site](https://4f4d.github.io/f1radio/), with light and dark themes. The [user guide](docs/usage.md) and new issue templates cover the next steps.
+
 ## [2.0.0] - 2026-12-29
 
 - Compare optional roster-guided and second-pass Whisper drafts. Preview disagreements, keep review history, restore revisions and save personal search spellings.
