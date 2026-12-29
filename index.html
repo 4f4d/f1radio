@@ -19,8 +19,8 @@
   <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
   <script src="theme.js?v=1"></script>
   <link rel="stylesheet" href="assets/font.css?v=public-sans">
-  <link rel="stylesheet" href="style.css?v=film-2">
-  <script src="main.js?v=film-2" defer></script>
+  <link rel="stylesheet" href="style.css?v=controls-1">
+  <script src="main.js?v=controls-1" defer></script>
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -101,7 +101,7 @@
 <section class="shell sample-row" id="demo" aria-labelledby="demo-title">
   <div class="sample-text">
     <h2 id="demo-title">Try a radio search</h2>
-    <p>Search five fictional calls. Literal matches your exact words. Ranked also looks for related racing terms.</p>
+    <p>Does “lift and coast” count as “save fuel”? Compare exact words with related phrases across five fictional calls.</p>
     <a href="#save">Run it offline <svg aria-hidden="true"><use href="#out"/></svg></a>
   </div>
   <div class="sample">
@@ -123,14 +123,14 @@
       <div class="cmd"><code id="command">f1radio search "save fuel" --semantic --library radio-demo/drafts</code><button type="button" aria-label="Copy search command" data-copy hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
       <div role="status" aria-atomic="true">
         <samp id="result-count">2 matches</samp>
-        <ul id="results">
-          <li><samp><span>AAA</span>Save fuel into the hairpin.</samp></li>
-          <li><samp><span>BBB</span>Lift and coast through six.</samp></li>
+        <ul id="results" class="calls">
+          <li><samp><span>AAA</span><span><mark>Save fuel</mark> into the hairpin.</span></samp></li>
+          <li><samp><span>BBB</span><span><mark>Lift and coast</mark> through six.</span></samp></li>
         </ul>
       </div>
     </div>
     <p id="why">Ranked search also finds “lift and coast”, a fuel-saving instruction.</p>
-    <p class="annotation">These are saved results. To run the command locally, <a href="#save">save the demo first</a>.</p>
+    <p class="annotation">Showing saved results. <a href="#save">Save the demo</a> to run this command locally.</p>
   </div>
 </section>
 
@@ -181,14 +181,14 @@
   <div class="manual">
     <section id="start">
       <h2>Choose an install</h2>
-      <p>Use Python 3.9 or newer in a virtual environment. Every install includes the CLI and Python library. You can add extras later in the same environment.</p>
+      <p>Start with Python 3.9 or newer in a virtual environment. Every install includes the CLI and Python library. You can add extras later.</p>
       <label class="chooser" hidden>What do you need?
         <select id="package">
           <option value="">CLI and Python</option>
           <option value="tui">Terminal browser</option>
           <option value="playback">MP3 playback</option>
           <option value="transcribe">Transcription</option>
-          <option value="tui,transcribe">Browser and transcription</option>
+          <option value="tui,transcribe">Browse and transcribe</option>
           <option value="semantic">MiniLM search</option>
           <option value="all">All user extras</option>
         </select>
