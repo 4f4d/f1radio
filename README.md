@@ -11,6 +11,37 @@ python -m pip install 'f1radio[playback]'  # optional audio player
 
 Python 3.9 or later. On macOS and Linux, quote extras in the shell. See [GitHub Releases](https://github.com/4f4d/f1radio/releases) for versioned wheels and source archives. To install a downloaded wheel, run `python -m pip install path/to/file.whl`.
 
+## Browse in the terminal
+
+Install the optional browser in a virtual environment. It includes the player for individual MP3s.
+
+```sh
+python -m pip install --upgrade 'f1radio[tui]'
+f1radio tui
+```
+
+You can also open a race directly, revisit a cached session by key or inspect a saved timeline.
+
+```sh
+f1radio tui 2026 Canada --source merged
+f1radio tui --session-key 11291 --offline
+f1radio tui --file japan-replay.json
+```
+
+The library opens without network access. Press **n** to look up a session, use **Tab** to change the year, session and provider, then enter a race name. Lookups request metadata only. Add `--basic` to skip race context. Starting with `--offline` or `--file` keeps all lookups offline until you quit. The Python library and scripting commands work without the browser dependencies.
+
+| Key | Action |
+|---|---|
+| ↑ / ↓, Enter | Move through the log and inspect a row. Press Esc to return. |
+| / | Filter by driver, team, event, source or audio state. Try `HAM` or `lap 44`. Enter keeps the filter. Esc clears it. |
+| d, then y | Download one indexed MP3 you have permission to use, in an online session. |
+| p | Play or stop local audio. Bounded segments require `ffplay`. |
+| Space, u | Mark a row or clear all marks. Marks survive filtering within a session. |
+| e | Write a new JSON file with marked rows or, if none are marked, all visible rows. Review notes and links before sharing. The export omits audio, local bindings and recording URLs. |
+| b, o, ?, q | Return to the library, open a local file, show help or quit. |
+
+**Indexed** means a provider lists the recording. **Local** and **Segment** identify available local media. **Unbound** needs a matching recording. References and markers alone have no playable audio. Where a race has an empty index and a built-in recap, press **r** to inspect its references. UTC timestamps can describe publication or a race event. Check the timing label before using one as a speech cue.
+
 ## Sync a race with missing radio
 
 ```sh

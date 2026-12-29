@@ -97,7 +97,7 @@ def _build_clips(radio_data, context, cache_audio_dir: Path, session_start: Opti
 
 def _read_session(client, meta, *, verbose, force_refresh=False, audio=True,
                   offline=False, enrich=True, spoiler_free=False, index_only=False,
-                  archive_rows=None, report=None):
+                  archive_rows=None, report=None, allow_missing_context=False):
     key = meta["session_key"]
     selector = (meta["year"], meta["race"], meta["session_type"])
     cache = CacheManager(client, session_key=key, offline=offline)
@@ -116,6 +116,9 @@ def _read_session(client, meta, *, verbose, force_refresh=False, audio=True,
                 stats.log_cache_hit()
                 return cached
         if offline:
+            if allow_missing_context and endpoint in CONTEXT:
+                warnings.warn(f"Missing cached {endpoint} for session {key}", stacklevel=2)
+                return []
             raise CacheError(f"Session {key} is missing cached {endpoint} data")
         data = getattr(client, "get_" + endpoint)(key)
         if any(row.get("session_key", key) != key for row in data):

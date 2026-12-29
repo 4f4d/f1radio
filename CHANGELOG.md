@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-29
+
+- Browse cached sessions, look up historical indexes and open local timelines with the optional `f1radio tui` command. Search the log, inspect context, mark rows and export a portable selection.
+- Confirm individual downloads and play or stop local MP3s and bounded segments. Keep lap-only bookmarks, video references and playable recordings distinct.
+- Open coverage-only caches offline with driver numbers when names are missing. The existing Python loading defaults and cache format are unchanged.
+
 ## [1.6.0] - 2026-12-28
 
 - Audit Race Replay caches and timelines with `verify`. Build a separate timeline with `import-cache` using local metadata, optional F1Archive matching or a declared filename offset. Retain simultaneous clips and report missing, ambiguous or corrupt files.

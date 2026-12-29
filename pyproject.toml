@@ -37,9 +37,11 @@ dependencies = [
 
 [project.optional-dependencies]
 playback = ["playsound3>=1.0"]
+tui = ["textual>=8.2,<9", "playsound3>=3.2.8"]
 transcribe = ["openai-whisper>=20231117"]
-all = ["f1radio[playback,transcribe]"]
+all = ["f1radio[tui,transcribe]"]
 dev = [
+    "f1radio[tui]",
     "pytest>=7.0",
     "pytest-cov>=4.0",
     "responses>=0.23",

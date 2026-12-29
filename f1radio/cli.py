@@ -214,7 +214,7 @@ def _cmd_analysis(args):
             prefix = " " * len(prefix)
 
 
-def _save_manifest(path, data):
+def _save_manifest(path, data, *, announce=True):
     from f1radio.cache import _atomic_json
 
     target = Path(path).expanduser()
@@ -225,7 +225,8 @@ def _save_manifest(path, data):
     if len(json.dumps(data, indent=2, allow_nan=False).encode()) > 8 * 1024 * 1024:
         raise ValueError("Timeline exceeds 8 MiB. Export a smaller selection")
     _atomic_json(target, data, indent=2)
-    print(f"Saved {_text(target)}")
+    if announce:
+        print(f"Saved {_text(target)}")
 
 
 def _cmd_cues(args):
@@ -494,11 +495,23 @@ def _cmd_cache_clear(args: argparse.Namespace) -> None:
         print("Cache is already empty")
 
 
+def _cmd_tui(args):
+    try:
+        from f1radio.tui import RadioApp
+    except ModuleNotFoundError as error:
+        if error.name not in ("textual", "rich"):
+            raise
+        raise RuntimeError("Install with python -m pip install 'f1radio[tui]'") from error
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise ValueError("The browser needs an interactive terminal. Use info or export for scripts.")
+    RadioApp(args).run()
+
+
 def main(argv: list[str] | None = None) -> None:
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(
         prog="f1radio",
-        description="📻 F1 team radio clips enriched with race context",
+        description="F1 team radio clips with race context",
     )
     parser.add_argument(
         "--version",
@@ -507,6 +520,11 @@ def main(argv: list[str] | None = None) -> None:
     )
 
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
+
+    tui = subparsers.add_parser("tui", help="Browse and play clips in the terminal (tui extra)")
+    tui.add_argument("--file", help="Open a local timeline JSON file offline")
+    tui.add_argument("--basic", action="store_true", help="Skip race context for session lookups")
+    tui.set_defaults(func=_cmd_tui)
 
     # download
     dl_parser = subparsers.add_parser(
@@ -542,7 +560,7 @@ def main(argv: list[str] | None = None) -> None:
         "moments", help="Group clips from different drivers by UTC time",
         description="Group from the first clip in each window. Only groups with multiple drivers qualify.",
     )
-    for command in (info_parser, export_parser, highlights, moments):
+    for command in (info_parser, export_parser, highlights, moments, tui):
         command.add_argument("year", type=int, nargs="?")
         command.add_argument("race", nargs="?")
         command.add_argument("session", nargs="?", default="R")
@@ -586,7 +604,7 @@ def main(argv: list[str] | None = None) -> None:
     source_mode.add_argument("--offline", action="store_true", help="Inspect cached indexes only")
     source_mode.add_argument("--force", action="store_true", help="Refresh both indexes")
 
-    for command in (dl_parser, info_parser, export_parser, coverage, moments, highlights):
+    for command in (dl_parser, info_parser, export_parser, coverage, moments, highlights, tui):
         command.add_argument("--source", choices=("openf1", "f1archive", "merged"),
                              default="openf1", help="Radio index to use (default openf1)")
 
@@ -628,10 +646,12 @@ def main(argv: list[str] | None = None) -> None:
 
     args = parser.parse_args(argv)
 
-    if args.command in ("info", "export", "highlights", "moments"):
+    if args.command in ("info", "export", "highlights", "moments", "tui"):
         if getattr(args, "file", None) is not None:
             if args.year is not None or args.session_key is not None or args.source != "openf1":
                 parser.error("use --file on its own")
+        elif args.command == "tui" and args.year is None:
+            pass  # No selector opens the local library.
         elif args.session_key is None and (args.year is None or not args.race):
             parser.error("provide YEAR RACE [SESSION] or --session-key KEY")
         if args.source == "f1archive" and args.session_key is not None:
