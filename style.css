@@ -29,14 +29,13 @@
   --focus: #76beff;
 }
 [data-theme="dark"] [data-ui] { outline: 1px solid #3d4b54; outline-offset: -1px }
-[data-theme="dark"] .filters input:checked + span { background: var(--mint); color: #0c241c }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
 html { scroll-padding-top: 24px }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 420 17px/1.55 "Public Sans", system-ui, sans-serif }
 a { color: inherit; text-decoration-thickness: .07em; text-underline-offset: .23em }
 a:hover { text-decoration-color: var(--orange) }
-summary:focus-visible, video:focus-visible, a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, .filters label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 4px }
+summary:focus-visible, video:focus-visible, a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px }
 button, select { font: inherit; color: inherit; cursor: pointer }
 button { background: transparent; border: 0; padding: 0; display: inline-grid; place-items: center }
 button:active { transform: translateY(1px) }
@@ -99,15 +98,15 @@ h1,h2 { font-weight: 630; text-wrap: balance }
   color: white;
 }
 .suzuka, .suzuka::after { position: absolute; inset: 0 }
-.suzuka { z-index: -1; overflow: hidden; max-width: 2100px; margin-inline: auto }
-.suzuka img { position: absolute; right: 0; top: 68%; translate: 0 -68%; width: 75%; height: auto }
+.suzuka { z-index: -1; overflow: hidden; max-width: 1890px; margin-inline: auto }
+.suzuka img { position: absolute; right: 0; top: 51%; translate: 0 -68%; width: 75%; height: auto }
 .suzuka::after {
   content: "";
   background:
-    linear-gradient(90deg,#090c0e 15%,rgb(9 12 14 / .96) 25%,rgb(9 12 14 / .21) 52%,transparent 74%,#090c0e 105%),
-    linear-gradient(0deg,#090c0e,rgb(9 12 14 / .86) 12%,transparent 34%);
+    linear-gradient(90deg,#090c0e 15%,rgb(9 12 14 / .96) 25%,rgb(9 12 14 / .21) 52%,transparent 74%,#090c0e 100%),
+    linear-gradient(0deg,#090c0e 13%,rgb(9 12 14 / .89) 24%,transparent 47%);
 }
-.opening { display: grid; grid-template-columns: 45% 52%; gap: 3%; padding: clamp(52px,5vw,96px) 0 clamp(58px,6vw,96px) }
+.opening { display: grid; grid-template-columns: 45% 52%; gap: 3%; padding: clamp(30px,3.2vw,48px) 0 clamp(42px,4vw,56px) }
 .pitch { align-self: center }
 .pitch h1 { font-size: clamp(60px,6.65vw,106px); font-weight: 696; letter-spacing: -.056em; line-height: .97 }
 .stop { color: var(--orange) }
@@ -123,13 +122,28 @@ h1,h2 { font-weight: 630; text-wrap: balance }
 .next { margin-top: 16px; gap: 22px; font-weight: 520; font-size: 16px }
 .next a { text-decoration-color: rgb(255 255 255 / .44) }
 .next a:hover { text-decoration-color: var(--orange) }
-.play-film { display: flex; align-items: flex-end; text-decoration: none; font-size: 20px; line-height: 1.2; font-weight: 610; letter-spacing: -.03em; padding: 0 0 2px 12% }
-.film-bar { display: flex; gap: 18px; align-items: center; width: 100% }
-.film-bar img { width: 0; flex: 1; height: 32px; opacity: .83 }
+.cinema { align-self: center; min-width: 0 }
+.screen { aspect-ratio: 16/9; position: relative }
+.play-film { display: flex; align-items: flex-end; height: 100%; padding-bottom: 10px; text-decoration: none }
+.film-bar { display: flex; gap: 15px; align-items: center; width: 100%; font-size: clamp(21px,1.85vw,30px); font-weight: 630; line-height: 1.1; letter-spacing: -.036em }
+.film-bar img { width: 0; flex: 1; height: 27px; opacity: .82 }
 .runtime { font-size: 16px; font-weight: 540; letter-spacing: 0; font-variant-numeric: tabular-nums }
-.play-symbol { width: 52px; height: 52px; flex: none; fill: var(--orange) }
-.play-symbol path { fill: #0b0c0c }
+.play-symbol { width: clamp(50px,4.45vw,70px); height: auto; flex: none; fill: var(--orange) }
+.play-symbol path { fill: #090c0e }
 .play-film:is(:hover,:focus-visible) .play-symbol { fill: white }
+.lead:has(.player:not([hidden])) .suzuka { visibility: hidden }
+.player { position: absolute; inset: 0 }
+.film-head { position: absolute; bottom: 100%; width: 100%; display: flex; gap: 12px; align-items: center; justify-content: space-between; font-size: 15px; color: var(--body) }
+.film-head a { margin-left: auto }
+.film-head button { width: 44px; height: 44px; flex: none; border-radius: 50%; color: white }
+.film-head button:hover { background: var(--panel) }
+.chapters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin-top: 10px }
+.chapters button { text-align: left; gap: 6px; min-width: 0; color: white }
+.chapters img { width: 100%; height: auto; border-radius: 3px; aspect-ratio: 2.65; object-fit: cover }
+.chapters span { display: flex; align-items: baseline; justify-content: space-between; width: 100%; font-weight: 550; font-size: 16px; line-height: 1.4 }
+.chapters time { color: #c6d1d6; font-size: 14px; font-weight: 450; font-variant-numeric: tabular-nums }
+.chapters button:is(:hover,[aria-current]) img { outline: 2px solid var(--orange); outline-offset: 2px }
+.chapters button:is(:hover,[aria-current]) span { color: var(--salmon) }
 .sample-row { display: grid; align-items: center; grid-template-columns: .8fr 1.2fr; gap: clamp(45px,7vw,120px); padding-block: clamp(54px,5.2vw,84px) }
 .sample-text p { font-size: 19px; color: var(--body); max-width: 36ch; margin-block: 18px }
 .sample-text h2 { font-size: clamp(38px,3.5vw,58px); font-weight: 670; letter-spacing: -.047em; line-height: 1 }
@@ -169,14 +183,33 @@ h2 { font-size: clamp(32px,2.8vw,44px); letter-spacing: -.034em; line-height: 1.
 #setup p { margin-top: 14px }
 .manual pre { white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 18px; font-size: 16px; border-left: 2px solid var(--orange) }
 .manual p code { overflow-wrap: anywhere }
-.filters { justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 15px; font-size: 16px; font-weight: 550 }
-.filters select, .chooser select { padding: 8px 10px; height: 44px; background: var(--paper); border: 1px solid #acb7b4; border-radius: 4px }
-.filters fieldset { display: flex; min-width: 0; padding: 0; margin: 0; border: 1px solid #a4b2ae; border-radius: 4px }
-.filters fieldset label { display: flex; position: relative; cursor: pointer }
-.filters select { margin-left: 6px }
-.filters label span { display: block; padding: 9px 16px; line-height: 24px }
-.filters label:hover span { background: var(--panel) }
-.filters input:checked + span { background: var(--selected); color: #fff }
+.chooser select { padding: 8px 10px; height: 44px; background: var(--paper); border: 1px solid #acb7b4; border-radius: 4px }
+.sample { container-type: inline-size; min-width: 0 }
+.filters { flex-wrap: wrap; justify-content: space-between; gap: 10px 14px; background: #202a30; color: white; border-radius: 6px 6px 0 0; padding: 7px 16px 7px 24px }
+.filters fieldset { display: flex; flex-wrap: wrap; min-width: 0; padding: 0; margin: 0; border: 0 }
+.filters label { display: flex; justify-content: center; align-items: center; position: relative; min-width: 44px; min-height: 44px; cursor: pointer }
+.filters label:has(:focus-visible) { outline: 3px solid #76beff; outline-offset: 1px; border-radius: 3px; z-index: 1 }
+.filters label span { color: #bdcbd2; font-weight: 550; letter-spacing: -.012em }
+.filters label:hover span, .queries input:checked + span { color: white }
+.queries { gap: clamp(16px,3.5cqi,26px); font-size: 16px }
+.queries input:checked + span::after { content: ""; position: absolute; bottom: -7px; inset-inline: 0; height: 3px; background: var(--salmon) }
+.modes { background: #10171c; border-radius: 5px; font-size: 15px }
+.modes label { flex: 1; padding: 4px }
+.modes span { display: grid; place-items: center; flex: 1; min-height: 36px; padding-inline: 14px; border-radius: 3px }
+.modes input:checked + span { color: #10171c; background: #f3f5f5 }
+.filters:not([hidden]) + .console { border-radius: 0 0 6px 6px }
+@container (max-width: 545px) {
+  .sample .filters { padding: 4px 15px 10px }
+  .queries, .modes { width: 100%; justify-content: space-between }
+  .queries input:checked + span::after { bottom: 0 }
+}
+@container (max-width: 329px) {
+  .queries { font-size: 14px; gap: 6px }
+}
+@media (forced-colors: active) {
+  .filters input:checked + span, .chapters button[aria-current] span { text-decoration: underline 3px }
+  .filters label:has(:focus-visible) { outline-color: Highlight }
+}
 .console { background: #10171c; color: #e2e9ed; border-radius: 5px; padding: 6px 24px 22px }
 .cmd { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 8px 14px 20px; background: var(--panel); color: var(--ink); gap: 10px; border-radius: 5px }
 .cmd code { padding-block: 10px; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0 }
@@ -215,28 +248,6 @@ footer .home svg { width: 30px }
 
 /* Homepage player and standalone video guides */
 video { display: block; width: 100%; height: auto; aspect-ratio: 16/9; background: #080b0d }
-dialog:not([open]) { display: none }
-html:has(dialog[open]) { overflow: hidden }
-dialog {
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  max-width: 94vw;
-  max-height: calc(100dvh - 12px);
-  color-scheme: dark;
-  color: white;
-  background: #10171c;
-  width: min(94vw,1120px);
-  width: min(94vw,1120px,calc((100dvh - 130px) * 16 / 9));
-}
-dialog::backdrop { background: rgb(2 6 8 / .86) }
-.film-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 18px }
-.film-head h2 { font-size: 21px }
-.film-head button { width: 44px; height: 44px; border-radius: 50% }
-.film-head button:hover { background: #28343c }
-dialog :focus-visible { outline-color: #76beff; outline-offset: -3px }
-dialog p { padding: 12px 18px; color: #d0d9dc; font-size: 15px }
-dialog a { color: white; white-space: nowrap }
 .reels { max-width: 920px; margin-bottom: 60px }
 .reels section { padding-block: clamp(32px,4vw,64px) }
 .reels h2 { font-size: clamp(36px,4vw,60px); letter-spacing: -.05em }
@@ -253,17 +264,17 @@ dialog a { color: white; white-space: nowrap }
 #credits .links { margin-top: 32px; font-weight: 600 }
 
 @media (max-width: 1140px) {
-  .suzuka img { width: auto; height: 100%; top: 0; right: min(0px,31vw - 360px); translate: none }
+  .suzuka img { width: auto; height: 100%; top: -15%; right: min(0px,31vw - 360px); translate: none }
   .mast nav { gap: 21px; font-size: 15px }
   .sample-row { grid-template-columns: .77fr 1.23fr; gap: 4% }
-  .play-film { font-size: 18px }
   .film-bar { gap: 12px }
-  .play-symbol { width: 45px; height: 45px }
+  .chapters { gap: 12px }
+  .chapters span { font-size: 15px }
+  .chapters time { font-size: 13px }
+  .film-head { font-size: 14px; gap: 8px }
 }
 @media (max-width: 970px) {
   .race { padding: 21px }
-  .filters { gap: 8px }
-  .filters label span { padding-inline: 10px }
   .race time, .chart-foot, .chart-head { font-size: 13px }
   .chart-foot a { font-size: 14px }
   .shell { width: 92% }
@@ -274,22 +285,25 @@ dialog a { color: white; white-space: nowrap }
   .shell { width: min(89%,590px) }
   .mast { height: 68px }
   .mast nav { font-size: 15px; gap: 16px }
-  .mast nav a:is([href*="pypi"],[href="#demo"],[href="#races"]) { display: none }
+  .mast nav a[href*="pypi"] { display: none }
   .home { font-size: 26px; gap: 6px }
   .home svg { width: 31px }
-  .suzuka img { top: auto; bottom: 8px; right: 78%; translate: 78% 0; width: max(121%,500px); height: auto }
+  .suzuka img { top: auto; bottom: 96px; right: 78%; translate: 78% 0; width: max(121%,454px); height: auto }
   .suzuka::after {
-    background: linear-gradient(0deg,#090c0e,rgb(9 12 14 / .83) 9%,transparent 22%,#090c0e clamp(295px,64vw,382px));
+    background: linear-gradient(0deg,#090c0e 14%,rgb(9 12 14 / .91) 21%,transparent 37%,#090c0e clamp(275px,83vw,454px));
   }
   .opening, .sample-row, .pair, .guide { display: flex; flex-direction: column; align-items: stretch; gap: 36px }
-  .opening { gap: 0; padding: 33px 0 25px }
+  .opening { gap: 18px; padding: 33px 0 25px }
   .pitch { align-self: stretch }
   .pitch h1 { font-size: clamp(51px,13.3vw,72px) }
   .pitch p { font-size: 17px; max-width: 38ch; line-height: 1.42; margin: 17px 0 21px }
   .install { min-width: min(292px,100%); padding-block: 0 }
   .install code { font-size: 15px }
   .next { margin-top: 13px; font-size: 15px }
-  .play-film { padding: 0; min-height: clamp(215px,54vw,303px) }
+  .cinema { width: 100% }
+  .cinema:has(.player:not([hidden])) { margin-top: 44px }
+  .chapters img { aspect-ratio: 2.05 }
+  .chapters span { font-size: 14px }
   .film-bar img { height: 23px }
   .sample-row { gap: 30px; padding: 40px 0 }
   .sample-text p { font-size: 17px }
@@ -306,10 +320,8 @@ dialog a { color: white; white-space: nowrap }
   .transport { gap: 12px }
   .report { padding: 42px 0 }
   .pair p:not(.annotation) { font-size: 17px; margin-top: 14px }
-  .filters { gap: 14px; font-size: 15px }
   .console { padding: 4px 16px 12px }
   .console samp { font-size: 14px }
-  .filters label span { padding-inline: 11px }
   .cmd { gap: 0; padding-left: 12px; font-size: 15px }
   .guide { margin-block: 48px; gap: 38px }
   .guide nav { display: flex; flex-wrap: wrap; position: static; border: 0; gap: 2px 16px }
@@ -323,11 +335,6 @@ dialog a { color: white; white-space: nowrap }
   footer p { order: 3 }
 }
 @media (max-width: 420px) {
-  .filters { display: grid; grid-template-columns: 1fr }
-  .filters select { margin-left: 8px; flex: 1 }
-  .filters>label { display: flex; align-items: center }
-  .filters fieldset label { flex: 1; justify-content: center }
-  .filters label span { width: 100%; text-align: center }
   .mast nav { gap: 13px }
   .race { padding: 16px }
   .race figcaption { font-size: 21px }
@@ -340,29 +347,26 @@ dialog a { color: white; white-space: nowrap }
   .mast .home { font-size: 23px }
   .install { padding-left: 13px; gap: 13px }
   .films nav a[href="#credits"] { display: none }
-  .play-film { font-size: 16px }
   .film-bar { gap: 10px }
+  .chapters { gap: 10px }
+  .film-head { font-size: 13px; line-height: 1.25 }
   .runtime { font-size: 14px }
   .reel-info { gap: 6px 12px; font-size: 14px }
   .manual h2 { font-size: 29px }
   .next { column-gap: 16px }
 }
 @media (max-width: 354px) {
+  .chapters { gap: 8px }
+  .chapters span { font-size: 13px; flex-wrap: wrap }
   .mast nav { gap: 9px; font-size: 14px }
   .mast .home { font-size: 21px }
   .mast .home svg { width: 24px }
-}
-@media (max-height: 480px) and (orientation: landscape) {
-  dialog { width: min(92vw,calc((100dvh - 64px) * 16 / 9)) }
-  .film-head { padding-block: 0 }
-  dialog p { display: none }
 }
 @media (prefers-reduced-motion: no-preference) {
   .suzuka img { animation: settle 900ms ease-out }
   .film-bar img { animation: trace 650ms ease-out }
   .play-symbol { transition: transform 160ms ease-out, fill 160ms ease-out }
   .play-film:is(:hover,:focus-visible) .play-symbol { transform: scale(1.07) }
-  dialog[open] { animation: reveal 180ms ease-out }
   @supports (animation-timeline: view()) {
     #drivers i {
       animation: trace linear both;
@@ -373,4 +377,3 @@ dialog a { color: white; white-space: nowrap }
 }
 @keyframes settle { from { transform: scale(1.035) } }
 @keyframes trace { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0) } }
-@keyframes reveal { from { opacity: .4; transform: translateY(6px) } }
