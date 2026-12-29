@@ -31,6 +31,25 @@ lapFilter.addEventListener("change", updateCounts);
 lapFilter.parentElement.hidden = false;
 updateCounts();
 
+const packageChoice = document.querySelector("#package");
+const installNotes = {
+  "": "Search existing transcripts, check historical sessions and export subtitles. The offline demo works with this install.",
+  tui: "Includes Textual and whole-clip playback. Run f1radio demo --tui to explore the keyboard controls. The fictional session is silent.",
+  playback: "Play local MP3 files from the CLI or Python. For selected segments and transcript previews, install ffplay separately.",
+  transcribe: "Transcribe local audio with Whisper. Install FFmpeg and prepare a checkpoint separately. Check PyTorch support for your Python version.",
+  "tui,transcribe": "Transcribe local audio and review drafts in the terminal. Prepare FFmpeg and a Whisper checkpoint. Audio previews use ffplay.",
+  semantic: "Add an optional MiniLM encoder to ranked search. Prepare its model files separately. The built-in rules work with the base install.",
+  all: "Includes the browser, playback, Whisper and MiniLM dependencies. Install FFmpeg and prepare the models separately.",
+};
+function showInstall() {
+  const extra = packageChoice.value;
+  formatCommand(document.querySelector("#setup code"),
+    "python -m pip install " + (extra ? '"f1radio[' + extra + ']"' : "f1radio"));
+  document.querySelector("#setup .note").textContent = installNotes[extra];
+}
+packageChoice.addEventListener("change", showInstall);
+packageChoice.parentElement.hidden = false;
+showInstall();
 
 // The two cues are the contents of fuel.srt on the project clock.
 const seek = document.querySelector("#seek");
@@ -101,7 +120,7 @@ const calls = [
 const searches = {
   "save fuel": {
     literal: [[2], "Only one caption contains the exact words “save fuel”."],
-    ranked: [[2, 3], "The fuel-saving rule connects the two phrases."],
+    ranked: [[2, 3], "Ranked search also finds “lift and coast”, a fuel-saving instruction."],
   },
   "box": {
     literal: [[0, 1], "Both calls contain “box”, but the instructions are opposites."],
@@ -117,12 +136,26 @@ const searches = {
   },
 };
 
+// Keep flags and file names together when a command wraps on a phone.
+function formatCommand(element, command) {
+  const parts = command.split(/("[^"\n]*"|\S*[-/]\S*)/g);
+  element.replaceChildren(...parts.map((part, i) => {
+    if (i % 2 === 0) return part;
+    const token = document.createElement("span");
+    token.textContent = part;
+    return token;
+  }));
+}
+for (const element of document.querySelectorAll(".cmd code")) {
+  formatCommand(element, element.textContent);
+}
+
 function showResults() {
   const query = document.querySelector("#query").value;
   const mode = document.querySelector('[name="mode"]:checked').value;
   const [rows, reason] = searches[query][mode];
-  document.querySelector("#command").textContent =
-    'f1radio search "' + query + '"' + (mode === "ranked" ? " --semantic" : "") + " --library radio-demo/drafts";
+  formatCommand(document.querySelector("#command"),
+    'f1radio search "' + query + '"' + (mode === "ranked" ? " --semantic" : "") + " --library radio-demo/drafts");
   document.querySelector("#why").textContent = reason;
   document.querySelector("#result-count").textContent = rows.length === 1 ? "1 match" : rows.length + " matches";
   const results = document.querySelector("#results");
