@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>f1radio — F1 team radio for Python and the terminal</title>
+  <meta name="description" content="Find F1 team radio by phrase or meaning. Explore the 2025 Australian GP, compare local transcripts and export timed captions.">
+  <meta name="theme-color" content="#f8f8f6">
+  <meta property="og:title" content="f1radio — Search F1 team radio">
+  <meta property="og:description" content="A free Python library and terminal app for team radio. Explore 20 calls from the 2025 Australian GP and try the offline demo.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://4f4d.github.io/f1radio/">
+  <meta property="og:image" content="https://4f4d.github.io/f1radio/assets/preview.png">
+  <meta property="og:image:alt" content="f1radio. Search F1 team radio in Python and the terminal.">
+  <link rel="canonical" href="https://4f4d.github.io/f1radio/">
+  <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+  <script>
+    // Resolve the saved preference before painting, including when storage is blocked.
+    const appearance = window.matchMedia("(prefers-color-scheme: dark)");
+    let preference;
+    try { preference = localStorage.getItem("f1radio-theme"); } catch {}
+    function applyTheme() {
+      const dark = preference ? preference === "dark" : appearance.matches;
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      document.querySelector('meta[name="theme-color"]').content = dark ? "#0d1114" : "#f8f8f6";
+    }
+    applyTheme();
+  </script>
+  <link rel="stylesheet" href="assets/font.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="main.js" defer></script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></g></symbol>
+  <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="bars" viewBox="0 0 53 36"><path d="M12 1h9L10 35H1zm15 0h9L25 35h-9zm15 0h9L40 35h-9z" fill="currentColor"/></symbol>
+</svg>
+<header class="shell mast">
+  <a class="home" href="./" rel="home" aria-label="f1radio home"><svg aria-hidden="true"><use href="#bars"/></svg>f1radio</a>
+  <nav aria-label="Main">
+    <a href="#demo">Demo</a>
+    <a href="#guides">Guides</a>
+    <a href="https://pypi.org/project/f1radio/">PyPI</a>
+    <a href="https://github.com/4f4d/f1radio">GitHub<svg aria-hidden="true"><use href="#out"/></svg></a>
+    <button type="button" id="theme" aria-label="Dark mode" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-10.8A8.9 8.9 0 1 0 20.8 14Z"/>
+        <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+      </svg>
+    </button>
+  </nav>
+</header>
+<main id="main">
+<section class="shell opening" aria-labelledby="intro">
+  <div class="pitch">
+    <h1 id="intro">Search F1<br>team radio.</h1>
+    <p>Find a call by its wording or meaning. Compare drivers, check the lap and export timed captions from Python or your terminal.</p>
+    <div class="install"><code>pip install f1radio</code><button type="button" data-copy aria-label="Copy install command" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
+    <div class="next"><a href="#races">Reproduce the results</a><a href="#demo">Try the example</a></div>
+  </div>
+  <figure class="race" aria-labelledby="race-title">
+    <figcaption id="race-title">Australian GP <time datetime="2025-03-16">16 Mar 2025</time></figcaption>
+    <div class="chart-head">
+      <span id="total" role="status">20 published calls</span>
+      <label hidden><input type="checkbox" id="lap-filter"> With lap only</label>
+    </div>
+    <ol id="drivers" aria-label="Calls by driver">
+      <li data-total="8" data-laps="6"><span>NOR</span><span>Norris</span><i aria-hidden="true" style="--n:8"></i><b>8</b></li>
+      <li data-total="3" data-laps="2"><span>LEC</span><span>Leclerc</span><i aria-hidden="true" style="--n:3"></i><b>3</b></li>
+      <li data-total="3" data-laps="2"><span>ANT</span><span>Antonelli</span><i aria-hidden="true" style="--n:3"></i><b>3</b></li>
+      <li data-total="3" data-laps="3"><span>HAM</span><span>Hamilton</span><i aria-hidden="true" style="--n:3"></i><b>3</b></li>
+      <li data-total="1" data-laps="0"><span>TSU</span><span>Tsunoda</span><i aria-hidden="true" style="--n:1"></i><b>1</b></li>
+      <li data-total="1" data-laps="0"><span>SAI</span><span>Sainz</span><i aria-hidden="true" style="--n:1"></i><b>1</b></li>
+      <li data-total="1" data-laps="1"><span>VER</span><span>Verstappen</span><i aria-hidden="true" style="--n:1"></i><b>1</b></li>
+    </ol>
+    <div class="chart-foot">OpenF1 + F1Archive <a href="#races">How we counted</a></div>
+  </figure>
+</section>
+
+<section class="demo" id="demo" aria-labelledby="demo-title">
+<div class="shell pair">
+  <div>
+    <h2 id="demo-title">What does “save fuel” miss?</h2>
+    <p>A literal search finds the words you typed. Ranked search also finds “lift and coast”. Try a pit call to see what happens when a driver is told to stay out.</p>
+    <p class="annotation">These are saved results from the five fictional calls in <code>f1radio demo</code>. To run the search commands below, first save the sample with <code>f1radio demo --output radio-demo</code>.</p>
+  </div>
+  <div class="sample">
+    <div class="filters" hidden>
+      <label for="query">Search for <select id="query"><option>save fuel</option><option>box</option><option>come in</option><option>rain</option></select></label>
+      <fieldset><legend class="sr">Search mode</legend>
+        <label><input type="radio" name="mode" value="literal"><span>Literal</span></label>
+        <label><input type="radio" name="mode" value="ranked" checked><span>Ranked</span></label>
+      </fieldset>
+    </div>
+    <div class="console">
+      <div class="cmd"><code id="command">f1radio search "save fuel" --semantic --library radio-demo/drafts</code><button type="button" aria-label="Copy search command" data-copy hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
+      <div role="status" aria-atomic="true">
+        <div id="result-count">2 matches</div>
+        <ul id="results">
+          <li><span>AAA</span>Save fuel into the hairpin.</li>
+          <li><span>BBB</span>Lift and coast through six.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="annotation" id="why">The fuel-saving rule connects the two phrases.</p>
+  </div>
+</div>
+</section>
+
+<div class="shell guide" id="guides">
+  <nav aria-label="Guides">
+    <a href="#races">Australian GP</a>
+    <a href="#start">Offline demo</a>
+    <a href="#review">Review</a>
+    <a href="#captions">Captions</a>
+    <a href="#python">Python</a>
+    <a href="#contribute">Contribute</a>
+  </nav>
+  <div class="manual">
+    <section id="races">
+      <h2>What did the drivers hear about rain?</h2>
+      <p>In Melbourne, two forecasts told different stories. A search for <code>rain expected</code> in 15 local recordings found two draft transcripts. The earlier call played down the chance of rain. The later one warned it was close.</p>
+      <dl class="weather">
+        <dt>NOR <time datetime="2025-03-16T04:30:57Z">04:30:57 UTC</time></dt>
+        <dd>Little rain expected for at least 30 minutes.</dd>
+        <dt>LEC <time datetime="2025-03-16T05:34:03Z">05:34:03 UTC</time></dt>
+        <dd>Rain forecast in three laps.</dd>
+      </dl>
+      <p class="note">Summaries of local Whisper base.en drafts, with publication times rounded down to the second. These are over an hour apart. Check the recording before quoting a call or syncing it to video.</p>
+      <h3>Reproduce the driver counts</h3>
+      <p>On 29 December 2026, <a href="https://openf1.org/docs/#team-radio">OpenF1</a> and <a href="https://f1archive.org/docs">F1Archive</a> listed the same 20 recordings for this session. The chart counts each once. Switch on “With lap only” to see the 14 with a lap number in the merged export.</p>
+      <div class="cmd"><code>f1radio info 2025 Australia Race --source merged
+f1radio export 2025 Australia Race --source merged -o australia.json</code><button type="button" data-copy aria-label="Copy Australian GP commands" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
+      <p>These commands fetch metadata. Check <code>driver_counts</code> in the JSON, then count clips where <code>lap</code> is present and non-null. A missing lap stays unknown. The indexes cover selected calls and may change.</p>
+      <h3>Search your own recordings</h3>
+      <p>The 15 recordings we checked were a subset of the 20 listings. For your own session, prepare <a href="https://github.com/4f4d/f1radio/blob/main/docs/transcription.md">local audio and a model</a>. After transcription, run the same query against your library.</p>
+      <div class="cmd"><code>f1radio search "rain expected" --library drafts</code><button type="button" data-copy aria-label="Copy weather search" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
+      <div class="links"><a href="https://github.com/4f4d/f1radio/blob/main/docs/availability.md">Check coverage</a><a href="https://github.com/4f4d/f1radio/blob/main/docs/usage.md">User guide</a></div>
+    </section>
+    <section id="start">
+      <h2>Run the demo locally</h2>
+      <p>Use Python 3.9 or newer in a virtual environment. After installation, the demo runs offline. It creates a temporary library and removes it on exit.</p>
+      <div class="cmd"><code>python -m pip install --upgrade f1radio
+f1radio demo</code><button type="button" data-copy aria-label="Copy quickstart commands" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
+      <p>Prefer the keyboard? Open the terminal browser in the same fictional session.</p>
+      <div class="cmd"><code>python -m pip install --upgrade 'f1radio[tui]'
+f1radio demo --tui</code><button type="button" data-copy aria-label="Copy terminal browser commands" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
+      <p><kbd>F2</kbd> switches search mode. <kbd>F3</kbd> opens review. <kbd>F4</kbd> groups calls across cars.</p>
+      <a href="https://github.com/4f4d/f1radio/blob/main/docs/demo.md">Demo walkthrough</a>
+    </section>
+    <section id="review">
+      <h2>Check the words</h2>
+      <p>In the demo, two drafts disagree on one word. Open the review queue with <kbd>F3</kbd> and press <kbd>v</kbd> to compare them.</p>
+      <div class="diff">
+        <p><span>Draft</span>Cancel the <mark>stop</mark>. Stay out.</p>
+        <p><span>Alternative</span>Cancel the <mark>stock</mark>. Stay out.</p>
+      </div>
+      <p>For your own calls, import captions or prepare FFmpeg and an optional local Whisper model. Listen before accepting a change. The original draft stays available.</p>
+      <div class="links"><a href="https://github.com/4f4d/f1radio/blob/main/docs/transcription.md">Local transcription</a><a href="https://github.com/4f4d/f1radio/blob/main/docs/quality.md">Review guide</a></div>
+    </section>
+    <section id="captions">
+      <h2>Export the two calls</h2>
+      <p>Play the five-second caption preview from the fictional demo. The markers follow the text of the two calls. There’s no audio.</p>
+  <figure class="scope" aria-labelledby="scope-title">
+    <figcaption id="scope-title"><span>Demo GP <span class="sep">/</span> Lap 6</span><span>Captions only</span></figcaption>
+    <div class="drawing">
+      <svg viewBox="0 0 660 306" aria-hidden="true" class="circuit">
+        <defs>
+          <pattern id="mesh" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#334048" stroke-width=".85"/></pattern>
+          <pattern id="curb" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(25)"><rect width="2" height="5" fill="#eff3f1"/></pattern>
+          <path id="course" d="M73 183 198 54Q211 40 231 43L343 61Q365 65 367 83C371 108 342 118 325 102L305 83Q293 72 281 86L259 109Q242 128 267 133L346 150Q370 155 397 126L439 84Q458 66 481 79L512 98Q531 110 546 94L554 86Q562 78 571 79Q604 82 581 113L512 207Q493 229 469 211L428 179Q407 163 386 187L360 223Q353 246 331 251L112 271C64 276 41 216 73 183Z"/>
+        </defs>
+        <path fill="url(#mesh)" d="M0 0H660V306H0z" opacity=".7"/>
+        <g fill="none" stroke-linejoin="round">
+          <use href="#course" stroke="#253139" stroke-width="33"/>
+          <use href="#course" stroke="#52616c" stroke-width="14"/>
+          <use href="#course" stroke="#151d22" stroke-width="11"/>
+          <use href="#course" stroke="#ccd6d7" stroke-width="5"/>
+          <path d="m96 251 198-18 38 6" stroke="#6a7981" stroke-width="2"/>
+          <path d="M151 245v25m4-26v25" stroke="url(#curb)" stroke-width="3"/>
+          <path d="M204 51Q211 43 231 43L343 61Q365 65 367 83C371 108 342 118 325 102" stroke="#ff775e" stroke-width="6"/>
+          <path d="M546 94L554 86Q562 78 571 79Q604 82 581 113L546 160" stroke="#ff775e" stroke-width="6"/>
+        </g>
+        <g id="six" class="pin"><path d="M347 60V25h-52"/><circle cx="347" cy="60" r="13"/><circle cx="347" cy="60" r="5"/><text x="286" y="31" text-anchor="end">Turn 6</text></g>
+        <g id="hairpin" class="pin dim"><path d="M571 79V40h-42"/><circle cx="571" cy="79" r="13"/><circle cx="571" cy="79" r="5"/><text x="520" y="46" text-anchor="end">Hairpin</text></g>
+      </svg>
+    </div>
+    <div class="caption"><span id="channel">BBB</span><span id="line">Lift and coast through six.</span></div>
+    <div class="transport" hidden>
+      <button aria-label="Play captions" id="play" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M5 3v18l15-9z" fill="currentColor"/></svg></button>
+      <input type="range" id="seek" aria-label="Caption time" min="0" max="5" step="0.01" value="0">
+      <span id="counter">0.0 / 5.0 s</span>
+    </div>
+    <noscript><a href="assets/fuel.srt" download>Download both captions</a></noscript>
+  </figure>
+      <p>Save a new library with a project and an SRT file. The two clips are trimmed to their matching words and placed in race order. Each caption lasts 2.5 seconds.</p>
+      <div class="cmd"><code>f1radio demo --output radio-demo
+f1radio project inspect radio-demo/fuel.json</code><button type="button" data-copy aria-label="Copy project commands" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
+      <div class="links"><a href="assets/fuel.srt" download="fuel.srt">Download fuel.srt</a><a href="https://github.com/4f4d/f1radio/blob/main/docs/subtitles.md">Caption clocks and WebVTT</a></div>
+    </section>
+    <section id="python">
+      <h2>Use the same library in Python</h2>
+      <p>From the directory where you saved <code>radio-demo</code>, find the fuel calls and print the car channel and original text.</p>
+      <div class="cmd"><code>from f1radio import TranscriptStore, ranked_search
+
+store = TranscriptStore("radio-demo/drafts")
+for hit in ranked_search("save fuel", store=store):
+    print(hit.transcript.entry.driver, hit.text)</code><button type="button" data-copy aria-label="Copy Python example" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
+      <div class="links"><a href="https://github.com/4f4d/f1radio/blob/main/docs/integration.md">Replay integration</a><a href="https://github.com/4f4d/f1radio/tree/main/examples">More examples</a></div>
+    </section>
+    <section id="contribute">
+      <h2>Contribute an example</h2>
+      <p>Found a phrase that returned the wrong call? Include the query, a fictional transcript and what you expected to find. Keep real recordings, private paths and credentials out of public reports.</p>
+      <div class="links"><a href="https://github.com/4f4d/f1radio/labels/good%20first%20issue">Good first issues</a><a href="https://github.com/4f4d/f1radio/issues/new/choose">Report a bug or request a feature</a><a href="https://github.com/4f4d/f1radio/blob/main/CONTRIBUTING.md">Contributing</a></div>
+    </section>
+  </div>
+</div>
+</main>
+<footer class="shell">
+  <a href="#main" class="home" aria-label="Back to top"><svg aria-hidden="true"><use href="#bars"/></svg>f1radio</a>
+  <p>An unofficial, free and open-source project. <a href="https://github.com/4f4d/f1radio/blob/main/LICENSE">Apache 2.0</a> covers the code. Recordings are separate. See the <a href="https://github.com/4f4d/f1radio/blob/main/NOTICE">media notice</a>.</p>
+  <a href="https://github.com/4f4d/f1radio/releases/tag/v2.1.0">v2.1.0</a>
+</footer>
+<p class="toast" role="status" id="message"></p>
+</body>
+</html>

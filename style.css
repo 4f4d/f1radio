@@ -1,0 +1,242 @@
+:root {
+  color-scheme: light;
+  --paper: #f8f8f6;
+  --ink: #13191c;
+  --muted: #505c62;
+  --rule: #d5d9d7;
+  --orange: #ed4b2c;
+  --salmon: #ff775e;
+  --mint: #86debc;
+  --link: #ac321c;
+  --body: #39464b;
+  --panel: #eef0ee;
+  --tint: #e9eeeb;
+  --selected: #13191c;
+  --focus: #1769cd;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0d1114;
+  --ink: #f3f5f5;
+  --muted: #a4b4bf;
+  --body: #c9d2d7;
+  --rule: #344149;
+  --orange: #ff7256;
+  --link: #ff9079;
+  --panel: #1c262d;
+  --tint: #151c21;
+  --selected: #32444f;
+  --focus: #76beff;
+}
+[data-theme="dark"] :is(.race, .console, .scope, .install) { box-shadow: inset 0 0 0 1px #3d4b54 }
+[data-theme="dark"] .install { background: #1f2a30 }
+[data-theme="dark"] .filters input:checked + span { background: var(--mint); color: #0c241c }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html { scroll-padding-top: 24px }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 440 17px/1.55 Figtree, system-ui, sans-serif }
+a { color: inherit; text-decoration-thickness: .07em; text-underline-offset: .23em }
+a:hover { text-decoration-color: var(--orange) }
+a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, .filters label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 4px }
+button, select { font: inherit; color: inherit; cursor: pointer }
+button { background: transparent; border: 0; padding: 0; display: inline-grid; place-items: center }
+button:active { transform: translateY(1px) }
+button svg, a svg { width: 20px; height: 20px; vertical-align: middle }
+code, kbd { font: .91em/1.6 var(--mono); font-variant-ligatures: none }
+h1, h2, p, figure { margin: 0 }
+h1,h2 { font-weight: 560; text-wrap: balance }
+.shell { width: min(89%, 1312px); margin-inline: auto }
+.skip, .sr, .symbols, .filters input { position: absolute; height: 1px; width: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.skip:focus { background: var(--paper); width: auto; height: auto; clip-path: none; padding: 10px; z-index: 3 }
+.mast, .mast nav, footer, .next, .links, .filters { display: flex; align-items: center }
+.mast { justify-content: space-between; height: 96px; border-bottom: 1px solid var(--rule) }
+.home { font-weight: 790; display: flex; gap: 8px; font-size: 32px; letter-spacing: -.055em; text-decoration: none; align-items: center; line-height: 1 }
+.home svg { width: 38px; height: 29px; color: var(--orange) }
+.mast nav { gap: clamp(1.25rem,3vw,3.75rem); font-weight: 530 }
+.mast nav a { text-decoration: none; padding-block: 12px }
+.mast a:hover, .guide nav a:hover { color: var(--link) }
+.mast nav svg { width: 16px; margin-left: 6px; vertical-align: -4px }
+#theme { min-height: 44px; width: 44px; margin-left: -8px; border-radius: 50% }
+#theme:hover { background: var(--panel) }
+#theme svg { display: block; width: 21px; height: 21px; margin: 0 }
+[data-theme="dark"] .moon, [data-theme="light"] .sun { display: none }
+.race { grid-row: 1; grid-column: 1; background: #10171c; color: #f9fbfa; padding: clamp(24px,2.4vw,36px); border-radius: 6px }
+.race figcaption, .chart-head, .chart-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.race figcaption { font-size: clamp(23px,2.05vw,32px); line-height: 1.25; font-weight: 590; letter-spacing: -.025em }
+.race time, .chart-foot, .chart-head { font: 14px/1.45 var(--mono); letter-spacing: 0; color: #c6d1d6 }
+.chart-head { margin-top: 8px }
+.chart-head label { display: flex; align-items: center; gap: 9px; cursor: pointer; min-height: 40px }
+.chart-head input { width: 16px; height: 16px; margin: 0; accent-color: var(--mint); cursor: pointer }
+#drivers { list-style: none; padding: 12px 0; margin: 4px 0 20px; border-block: 1px solid #34434c }
+#drivers li { display: grid; grid-template-columns: 3ch minmax(5.6em,auto) 1fr 1.3ch; gap: clamp(12px,1.4vw,20px); align-items: center; line-height: 2.14; font-size: clamp(16px,1.35vw,20px); font-variant-numeric: tabular-nums }
+#drivers span:first-child { color: #adbcc5; font: .84em var(--mono) }
+#drivers b { font: 580 1em var(--mono); text-align: right }
+#drivers i { height: .84em; background: linear-gradient(to right, var(--mint) calc(var(--n) * 12.5%), #28343c 0); mask-image: repeating-linear-gradient(to right, #000 0 calc(12.5% - 3px), transparent 0 12.5%) }
+#drivers li:first-child i { --mint: var(--salmon) }
+.chart-foot { flex-wrap: wrap; font-size: 13px }
+.chart-foot a { font: 540 15px Figtree, system-ui, sans-serif; color: #f9fbfa }
+.manual h3 { margin: 36px 0 0; font-size: 23px; font-weight: 600; letter-spacing: -.015em }
+.manual p.note { font-size: 16px; color: var(--muted) }
+.weather { margin-bottom: 0; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 16px 26px; padding: 22px; background: var(--panel); border-radius: 5px }
+.weather dt { font: 640 16px/1.5 var(--mono) }
+.weather time { font-size: 14px; color: var(--muted); font-weight: 430; margin-left: 8px }
+.weather dd { margin: 0 }
+.opening { display: grid; grid-template-columns: minmax(0,1.32fr) minmax(0,1fr); gap: clamp(40px,6vw,100px); align-items: center; padding-block: clamp(60px,6.3vw,100px) }
+.pitch { grid-column: 2; grid-row: 1 }
+h1 { font-size: clamp(61px,6.85vw,104px); line-height: .96; letter-spacing: -.038em }
+.pitch p { max-width: 40ch; font-size: clamp(18px,1.5vw,23px); line-height: 1.43; color: var(--body); margin: clamp(22px,2.2vw,32px) 0 }
+.install { display: inline-flex; background: var(--selected); color: #fff; padding: 4px 4px 4px 20px; border-radius: 5px; gap: 22px; align-items: center; max-width: 100% }
+.install code { font-size: 17px }
+.install code:before { content: "$ "; color: var(--salmon) }
+[data-copy] { width: 46px; height: 46px; flex: none; border-radius: 4px }
+.install button, .console button { color: #d4dfdf }
+[data-copy]:hover { background: #88999c2e }
+[data-copy]:focus-visible, .scope :focus-visible { outline-color: #4399ed; outline-offset: -3px }
+.next, .links { flex-wrap: wrap; gap: 13px 25px }
+.next { margin-top: 24px; font-weight: 570; font-size: 16px }
+.scope { max-width: 650px; background: #10171c; color: #fff; border-radius: 6px; padding: clamp(20px,2.45vw,37px); font-family: var(--mono); position: relative; isolation: isolate }
+.scope figcaption { display: flex; align-items: center; justify-content: space-between; font-size: clamp(13px,1.08vw,16px); line-height: 1.3; color: #c5d1d6; gap: .4em }
+.scope figcaption span:last-child:not(.sep) { color: #b5c2c9; font-size: .91em }
+.sep { color: #758b95; padding: 0 4px }
+.drawing { margin: 20px -3% 11px; overflow: hidden }
+.circuit { display: block; width: 100%; height: auto; aspect-ratio: 660/306 }
+.pin, .pin path { fill: none; stroke: var(--salmon); stroke-width: 1.6 }
+.pin text { fill: #f3f7f6; stroke: none; font-size: 18px }
+.pin circle { fill: var(--salmon); stroke: none; fill-opacity: .3 }
+.pin circle+circle { fill: #fefcf4; fill-opacity: 1 }
+.dim { opacity: .68 }
+.caption { display: flex; align-items: center; gap: 14px; line-height: 1.25; padding: 16px 0 20px; min-height: 76px }
+#channel { font-size: 15px; color: #0c241c; background: var(--mint); border-radius: 3px; padding: 4px 7px; font-weight: 700 }
+#line { font: 500 clamp(21px,2vw,31px)/1.2 Figtree,system-ui,sans-serif; letter-spacing: -.015em }
+.transport { display: flex; gap: 16px; align-items: center; color: #d3dce1; font-size: 13px; line-height: 1.2; margin: 2px 0 -6px }
+#play { width: 44px; height: 44px; border: 1px solid #67797e; border-radius: 50%; color: #fff; flex: none }
+#play:hover { color: var(--mint); border-color: currentColor }
+#play svg { height: 18px }
+#seek { cursor: pointer; appearance: none; flex: 1; height: 42px; margin: 0; min-width: 40px; background: linear-gradient(to right,var(--salmon) 0 var(--position,0%), #52656e var(--position,0%) 100%) left center / 100% 4px no-repeat }
+#seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; background: #fff; border-radius: 50% }
+#seek::-moz-range-thumb { background: white; width: 14px; height: 14px; border: 0; border-radius: 50% }
+#counter { white-space: nowrap; font-variant-numeric: tabular-nums }
+.demo { background: var(--tint); border-block: 1px solid var(--rule); padding-block: clamp(57px,6vw,92px) }
+.pair { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); align-items: center; gap: clamp(40px,6vw,100px) }
+h2 { font-size: clamp(34px,3.3vw,52px); letter-spacing: -.034em; line-height: 1.06 }
+.pair h2 { max-width: 13em }
+.pair p { margin-top: 20px; font-size: 19px; color: var(--body) }
+.pair .annotation { font-size: 16px; line-height: 1.45; margin-top: 16px; color: var(--muted) }
+.filters { justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 15px; font-size: 16px; font-weight: 550 }
+.filters select { margin-left: 6px; padding: 8px 10px; height: 44px; background: var(--paper); border: 1px solid #acb7b4; border-radius: 4px }
+.filters fieldset { display: flex; min-width: 0; padding: 0; margin: 0; border: 1px solid #a4b2ae; border-radius: 4px }
+.filters fieldset label { display: flex; position: relative; cursor: pointer }
+.filters label span { display: block; padding: 9px 16px; line-height: 24px }
+.filters label:hover span { background: var(--panel) }
+.filters input:checked + span { background: var(--selected); color: #fff }
+.console { background: #10171c; color: #e2e9ed; border-radius: 5px; padding: 6px 24px 22px }
+.cmd { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 8px 14px 20px; background: var(--panel); color: var(--ink); gap: 10px; border-radius: 5px }
+.cmd code { padding-block: 10px; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0 }
+.console .cmd { color: #e2e9ed; background: transparent; padding: 8px 0; border-radius: 0; border-bottom: 1px solid #445459 }
+#command:before { color: var(--salmon); content: "$ " }
+.console [role=status] { min-height: 113px; font: 15px/1.5 var(--mono) }
+#result-count { color: #b5c4cd; line-height: 1.2; padding-block: 18px 12px }
+#results { list-style: none; padding: 0; margin: 0 }
+#results li { padding-block: 4px; display: flex; gap: 24px }
+#results span { font-weight: bold; color: var(--mint) }
+.guide { display: grid; grid-template-columns: minmax(170px,1fr) minmax(0,2.65fr); gap: 6vw; align-items: start; margin-block: clamp(65px,7vw,110px) }
+.guide nav { position: sticky; top: 40px; display: grid; gap: 1px; align-items: start; border-left: 1px solid var(--rule) }
+.guide nav a { padding: 10px 0 10px 20px; color: var(--muted); line-height: 1.4; text-decoration: none; margin-left: -1px; border-left: 2px solid transparent; font-size: 17px }
+.guide nav [aria-current] { border-left-color: var(--orange); color: var(--ink); font-weight: 660 }
+.manual { max-width: 850px }
+.manual section+section { padding-top: 52px; border-top: 1px solid var(--rule); margin-top: 52px }
+.manual h2 { font-size: clamp(32px,2.6vw,44px) }
+.manual section>*+* { margin-top: 22px }
+.manual p { max-width: 69ch; color: var(--body); font-size: 18px }
+.manual a { font-weight: 560 }
+.manual section>a { display: inline-block }
+kbd { padding: 1px 5px; background: var(--paper); border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; font-size: .81em }
+.diff { padding: 17px 20px; background: var(--panel); border-radius: 5px }
+.diff p { font: 15px/1.85 var(--mono); display: block }
+.diff p span { display: inline-block; min-width: 9em; color: var(--muted) }
+.diff mark { background: #bbeed8; color: #0f291e }
+.diff p+p mark { background: #ffd0c3; color: #402517 }
+footer { justify-content: space-between; gap: 32px; margin-bottom: 56px; padding-top: 38px; border-top: 1px solid var(--rule) }
+footer p { max-width: 62ch; color: var(--muted); font-size: 15px }
+footer .home { font-size: 24px }
+footer .home svg { width: 30px }
+.toast:not(:empty) { position: fixed; z-index: 3; bottom: 20px; left: 50%; transform: translateX(-50%); max-width: 94%; width: max-content; padding: 9px 16px; border-radius: 4px; font-weight: 560; background: #182a28; color: white }
+@media (max-width: 970px) {
+  .race { padding: 21px }
+  .race time, .chart-foot, .chart-head { font-size: 12px }
+  .chart-foot a { font-size: 14px }
+  .opening { gap: 34px; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr) }
+  .shell { width: 92% }
+  .pitch h1 { font-size: clamp(53px,6.8vw,68px) }
+  .pitch p { margin: 18px 0 }
+  .caption { gap: 8px; min-height: 84px }
+  .pair { grid-template-columns: minmax(0,.88fr) minmax(0,1.12fr); gap: 32px }
+}
+@media (max-width: 760px) {
+  .shell { width: min(89%,590px) }
+  .mast { height: 72px }
+  .mast nav { font-size: 15px; gap: 17px }
+  .mast nav a[href*="pypi"] { display: none }
+  .home { font-size: 26px; gap: 5px }
+  .home svg { width: 31px }
+  .opening,.pair,.guide { display: flex; flex-direction: column; align-items: stretch; gap: 36px }
+  .opening { padding-block: 44px }
+  .pitch h1 { font-size: clamp(54px,13.8vw,78px) }
+  .pitch p { max-width: 45ch; font-size: 18px; margin: 18px 0 22px }
+  .next { margin-top: 19px }
+  .weather { grid-template-columns: 1fr; gap: 6px; padding: 16px }
+  .weather dd+dt { margin-top: 10px }
+  .scope { padding: clamp(15px,4.5vw,26px) }
+  .scope figcaption { font-size: clamp(11px,3vw,15px) }
+  .drawing { margin: 13px -4% 0 }
+  .caption { padding-block: 8px; min-height: 66px; gap: 9px }
+  #channel { font-size: 12px }
+  #line { font-size: clamp(17px,4.38vw,23px) }
+  .transport { gap: 12px; font-size: 12px }
+  .demo { padding: 44px 0 }
+  .pair p { font-size: 18px; margin-top: 14px }
+  .filters { gap: 14px; font-size: 15px }
+  .console { padding: 4px 16px 12px }
+  .console [role=status] { font-size: 14px }
+  .filters label span { padding-inline: 11px }
+  .cmd { gap: 0; padding-left: 12px; font-size: 15px }
+  .guide { margin-block: 48px; gap: 38px }
+  .guide nav { display: flex; flex-wrap: wrap; position: static; border: 0; gap: 2px 16px }
+  .guide nav a { padding: 10px 0; border: 0; font-size: 16px; text-decoration: underline }
+  .manual section+section { padding-top: 36px; margin-top: 36px }
+  .manual p { font-size: 17px }
+  .diff p { font-size: 14px }
+  .diff p span { display: block; line-height: 1.4 }
+  .diff p+p { margin-top: 12px }
+  footer { flex-wrap: wrap; gap: 20px; margin-bottom: 28px }
+  footer p { order: 3 }
+}
+@media (max-width: 420px) {
+  .filters { display: grid; grid-template-columns: 1fr }
+  .filters select { margin-left: 8px; flex: 1 }
+  .filters>label { display: flex; align-items: center }
+  .filters fieldset label { flex: 1; justify-content: center }
+  .filters label span { width: 100%; text-align: center }
+  .mast nav { gap: 13px }
+  .mast nav [href="#guides"] { display: none }
+  .race { padding: 16px }
+  .race figcaption { font-size: 21px }
+  #drivers li { font-size: 15px; gap: 10px }
+  .chart-foot, .chart-head, .race time { font-size: 11px }
+  .chart-foot a { font-size: 13px }
+  .chart-head label { gap: 5px }
+  #drivers { margin-bottom: 14px }
+  .mast nav svg { display: none }
+  .mast .home { font-size: 23px }
+  .install { padding-left: 13px; gap: 13px }
+  .install code { font-size: 16px }
+  .next { column-gap: 16px }
+}
+@media (max-width: 354px) {
+  .mast nav { gap: 9px; font-size: 14px }
+  .mast .home { font-size: 21px }
+  .mast .home svg { width: 24px }
+  .next { font-size: 15px }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
