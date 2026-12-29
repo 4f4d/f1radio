@@ -110,3 +110,11 @@ class TestSession:
         r = repr(sample_session)
         assert "Italian Grand Prix" in r
         assert "3 clips" in r
+
+
+def test_empty_cliplist_filter_rejects_invalid_bounds():
+    clips = ClipList()
+    with pytest.raises(ValueError):
+        clips.filter(after="1:60")
+    with pytest.raises(ValueError):
+        clips.filter(before="01:60:00")

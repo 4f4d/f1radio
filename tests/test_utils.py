@@ -140,3 +140,16 @@ class TestDriverLookup:
     def test_number_to_info_not_found(self, mock_drivers):
         code, name, team = driver_number_to_info(999, mock_drivers)
         assert code == "???"
+
+
+class TestParseTimeValidation:
+    @pytest.mark.parametrize("bad", ["1:60", "01:60:00", "01:00:99.5"])
+    def test_rejects_out_of_range_clock_fields(self, bad):
+        with pytest.raises(ValueError):
+            parse_time(bad)
+
+    def test_preserves_elapsed_minutes_and_microseconds(self):
+        assert parse_time("90:00") == timedelta(minutes=90)
+        assert parse_time("01:59:59.999999") == timedelta(
+            hours=1, minutes=59, seconds=59, microseconds=999999
+        )
