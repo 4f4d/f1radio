@@ -1,21 +1,5 @@
 "use strict";
 
-const theme = document.querySelector("#theme");
-function syncTheme() {
-  applyTheme();
-  const dark = document.documentElement.dataset.theme === "dark";
-  theme.setAttribute("aria-pressed", String(dark));
-  theme.title = dark ? "Switch to light mode" : "Switch to dark mode";
-}
-theme.addEventListener("click", () => {
-  preference = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  try { localStorage.setItem("f1radio-theme", preference); } catch {}
-  syncTheme();
-});
-appearance.addEventListener("change", syncTheme);
-syncTheme();
-theme.hidden = false;
-
 const lapFilter = document.querySelector("#lap-filter");
 function updateCounts() {
   let sum = 0;
@@ -74,7 +58,6 @@ function draw(seconds) {
     document.querySelector("#channel").textContent = cue ? "AAA" : "BBB";
     document.querySelector("#line").textContent = cue ? "Save fuel into the hairpin." : "Lift and coast through six.";
   }
-  seek.style.setProperty("--position", (t / duration * 100) + "%");
   counter.textContent = t.toFixed(1) + " / 5.0 s";
   seek.setAttribute("aria-valuetext", t.toFixed(1) + " seconds of 5, " + (cue ? "AAA" : "BBB"));
 }
@@ -164,7 +147,9 @@ function showResults() {
     const row = document.createElement("li");
     const car = document.createElement("span");
     car.textContent = calls[index][0];
-    row.append(car, calls[index][1]);
+    const line = document.createElement("samp");
+    line.append(car, calls[index][1]);
+    row.append(line);
     results.append(row);
   }
 }
@@ -209,3 +194,24 @@ function trackPage() {
 document.addEventListener("scroll", trackPage, {passive: true});
 window.addEventListener("resize", trackPage);
 trackPage();
+
+// The link also opens the standalone player when dialogs or JavaScript are unavailable.
+const watch = document.querySelector(".play-film");
+const walkthrough = document.querySelector("#walkthrough");
+if (typeof walkthrough.showModal === "function") {
+  const movie = walkthrough.querySelector("video");
+  watch.setAttribute("aria-haspopup", "dialog");
+  watch.addEventListener("click", event => {
+    if (event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    setPlayback(false);
+    walkthrough.showModal();
+    movie.play().catch(() => {
+      // Native controls remain available if the browser requires another gesture.
+    });
+  });
+  walkthrough.addEventListener("close", () => movie.pause());
+  walkthrough.addEventListener("click", event => {
+    if (event.target === walkthrough) walkthrough.close();
+  });
+}
