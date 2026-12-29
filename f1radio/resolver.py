@@ -76,9 +76,9 @@ def _select_meeting(
     alias_matches = []
     for meeting in candidates:
         if any(
-            len(query) >= 4
-            and (query in _norm(alias) or _norm(alias) in query)
-            for alias in _meeting_aliases(meeting)
+            normalized_alias
+            and (query in normalized_alias or normalized_alias in query)
+            for normalized_alias in map(_norm, _meeting_aliases(meeting))
         ):
             alias_matches.append(meeting)
     if len(alias_matches) == 1:
