@@ -37,6 +37,11 @@ from f1radio.queries import EventMatch
 from f1radio.availability import availability
 from f1radio.projects import Project, ProjectEntry, Resolution
 from f1radio.schema import json_schema
+from f1radio.transcripts import Caption, Transcript, TranscriptStore, Word
+from f1radio.transcription import TranscriptionResult, iter_transcribe, transcribe
+from f1radio.search import SearchHit, search_transcripts
+from f1radio.speech import WhisperEngine
+from f1radio.subtitles import edit_list, parse_subtitles, render_subtitles, subtitle_cues
 from f1radio.clock import ReplayClock, RecordingCalibration, filename_utc
 from f1radio.cues import Cue, CueSheet
 from f1radio.recording import Segment, attach_recording
@@ -56,6 +61,20 @@ __all__ = [
     "ProjectEntry",
     "Resolution",
     "json_schema",
+    "Caption",
+    "Word",
+    "Transcript",
+    "TranscriptStore",
+    "TranscriptionResult",
+    "iter_transcribe",
+    "transcribe",
+    "SearchHit",
+    "search_transcripts",
+    "WhisperEngine",
+    "edit_list",
+    "parse_subtitles",
+    "render_subtitles",
+    "subtitle_cues",
     "availability",
     "clear_cache",
     "cache_info",

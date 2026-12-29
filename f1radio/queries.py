@@ -114,19 +114,12 @@ def _window(seconds: float) -> timedelta:
         raise ValueError("Event window outside timedelta range") from error
 
 
-def match_events(timeline: RadioTimeline, events: Sequence[Mapping], *,
-                 before: float = 5, after: float = 15) -> list[EventMatch]:
-    """Return all candidates in input event order, then timeline order.
-
-    Each event has a unique string id, an aware utc datetime or ISO timestamp,
-    and optionally a positive driver_number. Set after=0 for past and present.
-    """
+def _events(events, before, after):
+    """Validate events and yield inclusive UTC windows for marker and speech queries."""
     left, right = _window(before), _window(after)
     if not isinstance(events, (list, tuple)):
         raise ValueError("Expected an array of events")
     seen = set()
-    hits = []
-    times = timeline._times
     for index, event in enumerate(events, 1):
         if not isinstance(event, Mapping) or event.keys() - {"id", "utc", "driver_number"}:
             raise ValueError(f"Event {index} accepts id, utc and optional driver_number")
@@ -140,10 +133,25 @@ def match_events(timeline: RadioTimeline, events: Sequence[Mapping], *,
         value = event.get("utc")
         try:
             when = _utc(value) if isinstance(value, datetime) else _timestamp(value)
-            start = bisect_left(times, when - left)
-            stop = bisect_right(times, when + right)
+            start = when - left
+            stop = when + right
         except (ValueError, OverflowError) as error:
             raise ValueError(f"Event {index} requires a timezone-aware utc and valid window") from error
+        yield name, when, number, start, stop
+
+
+def match_events(timeline: RadioTimeline, events: Sequence[Mapping], *,
+                 before: float = 5, after: float = 15) -> list[EventMatch]:
+    """Return all candidates in input event order, then timeline order.
+
+    Each event has a unique string id, an aware utc datetime or ISO timestamp,
+    and optionally a positive driver_number. Set after=0 for past and present.
+    """
+    hits = []
+    times = timeline._times
+    for name, when, number, low, high in _events(events, before, after):
+        start = bisect_left(times, low)
+        stop = bisect_right(times, high)
         for i in range(start, stop):
             clip = timeline.clips[i]
             if number is None or clip.driver_number == number:

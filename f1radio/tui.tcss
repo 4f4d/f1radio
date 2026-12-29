@@ -61,7 +61,7 @@ Input > .input--placeholder { color: $radio-muted; }
 Input > .input--cursor { background: $radio-paper; color: $radio-ink; }
 Input > .input--selection { background: #445266; }
 #search { display: none; margin-bottom: 1; }
-Dialog { align: center middle; background: #06080bb3; }
+Dialog, PaddingScreen { align: center middle; background: #06080bb3; }
 #dialog {
     width: 62;
     max-width: 96%;
@@ -78,3 +78,15 @@ Select { width: 1fr; height: 3; }
 SelectCurrent { padding: 1; }
 #kind { margin-right: 1; }
 #hint { margin-top: 1; }
+
+#speech-title, #review-title { height: 1; padding: 0 2; background: $radio-panel; text-overflow: ellipsis; }
+#speech-filters { height: 3; margin: 0 1; }
+#phrase { width: 1fr; }
+#speech-driver { width: 12; margin-left: 1; }
+#hits { height: 1fr; margin: 0 1; }
+#speech-detail { max-height: 5; padding: 0 2; background: $radio-panel; }
+#speech-status, #review-status { padding: 0 2; max-height: 2; }
+#speech-keys, #review-keys { padding: 0 2; background: $radio-rail; }
+#captions { height: 1fr; padding: 1 2; }
+#captions TextArea { height: 3; border: none; padding: 0 1; margin-bottom: 1; background: $radio-rail; }
+#captions TextArea:focus { border-left: wide $radio-accent; }

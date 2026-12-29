@@ -71,6 +71,16 @@ def test_installed_offline_schemas_and_real_cli_output(capsys, sample_session):
     assert matches["matches"][0]["clip_id"] == project["entries"][0]["clip_id"]
     emitted.append(matches)
     emitted.append(cli("availability", "2026", "Canada", "--offline", "--json"))
+    Path("speech.srt").write_text("1\n00:00:00,100 --> 00:00:00,500\nRain expected\n")
+    emitted.append(cli("transcript", "import", "speech.srt", "--timeline", "bound.json",
+                       "--pick", "1", "--library", "library", "--json"))
+    results = cli("search", "rain expected", "--library", "library", "--json")
+    emitted.extend([results, results["hits"][0]])
+    emitted.append(cli("edit-list", "draft.json", "--format", "json", "-o", "edit.json", "--json"))
+    emitted.append(cli("models", "list", "--model-dir", "empty", "--json"))
+    with pytest.raises(SystemExit):
+        main(["transcribe", "draft.json", "--no-cache", "--library", "library", "--json"])
+    emitted.append(json.loads(capsys.readouterr().out))
     assert {item["kind"] for item in emitted} == set(KINDS)
     for item in emitted:
         validator.validate(item)

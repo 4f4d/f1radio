@@ -7,7 +7,13 @@
     {"$ref": "#/$defs/event_matches"},
     {"$ref": "#/$defs/project"},
     {"$ref": "#/$defs/project_resolution"},
-    {"$ref": "#/$defs/availability"}
+    {"$ref": "#/$defs/availability"},
+    {"$ref": "#/$defs/transcript"},
+    {"$ref": "#/$defs/search_hit"},
+    {"$ref": "#/$defs/search_results"},
+    {"$ref": "#/$defs/edit_list"},
+    {"$ref": "#/$defs/models"},
+    {"$ref": "#/$defs/transcription"}
   ],
   "$defs": {
     "instant": {
@@ -412,6 +418,262 @@
           "additionalProperties": false
         },
         "audio": {"$ref": "#/$defs/audio_report"}
+      },
+      "additionalProperties": false
+    },
+    "word": {
+      "type": "object",
+      "required": ["start", "end", "text"],
+      "properties": {
+        "start": {"type": "number", "minimum": 0},
+        "end": {"type": "number", "exclusiveMinimum": 0},
+        "text": {"type": "string", "pattern": "\\S"}
+      },
+      "additionalProperties": false
+    },
+    "caption": {
+      "type": "object",
+      "required": ["start", "end", "text"],
+      "properties": {
+        "start": {"type": "number", "minimum": 0},
+        "end": {"type": "number", "exclusiveMinimum": 0},
+        "text": {"type": "string", "pattern": "\\S"},
+        "words": {"type": "array", "items": {"$ref": "#/$defs/word"}, "minItems": 1}
+      },
+      "additionalProperties": false
+    },
+    "transcript_entry": {
+      "type": "object",
+      "required": [
+        "clip_id",
+        "year",
+        "race",
+        "session_type",
+        "session_key",
+        "archive_key",
+        "driver",
+        "driver_number",
+        "date",
+        "timing_basis",
+        "note",
+        "tags",
+        "favourite",
+        "segment",
+        "trim",
+        "sha256",
+        "duration_seconds"
+      ],
+      "properties": {
+        "clip_id": {"$ref": "#/$defs/clip_id"},
+        "year": {"type": "integer"},
+        "race": {"type": "string", "pattern": "\\S"},
+        "session_type": {"type": "string", "pattern": "\\S"},
+        "session_key": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
+        "archive_key": {
+          "anyOf": [{"type": "string", "maxLength": 200, "pattern": "^[0-9]{4}(?:-[a-z0-9]+){2,}$"}, {"type": "null"}]
+        },
+        "driver": {"type": "string", "pattern": "\\S"},
+        "driver_number": {"type": "integer", "minimum": 0},
+        "date": {"$ref": "#/$defs/instant"},
+        "timing_basis": {"$ref": "#/$defs/timing"},
+        "note": {"const": ""},
+        "tags": {"const": []},
+        "favourite": {"const": false},
+        "segment": {"anyOf": [{"$ref": "#/$defs/segment"}, {"type": "null"}]},
+        "trim": {"type": "null"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "duration_seconds": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "transcript": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "kind",
+        "transcript_id",
+        "entry",
+        "start",
+        "end",
+        "model",
+        "language",
+        "backend",
+        "settings",
+        "flags",
+        "lap",
+        "team",
+        "draft",
+        "reviewed",
+        "revision"
+      ],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 1},
+        "kind": {"const": "transcript"},
+        "transcript_id": {"type": "string", "pattern": "^f1t1_[0-9a-f]{64}$"},
+        "entry": {"$ref": "#/$defs/transcript_entry"},
+        "start": {"type": "number", "minimum": 0},
+        "end": {"type": "number", "exclusiveMinimum": 0},
+        "model": {"type": "string", "pattern": "\\S"},
+        "language": {"type": "string", "pattern": "\\S"},
+        "backend": {"type": "string", "pattern": "\\S"},
+        "settings": {"type": "string"},
+        "flags": {"type": "array", "items": {"type": "string", "pattern": "\\S"}},
+        "lap": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "team": {"type": "string"},
+        "draft": {"type": "array", "items": {"$ref": "#/$defs/caption"}},
+        "reviewed": {"type": "boolean"},
+        "revision": {"anyOf": [{"type": "array", "items": {"$ref": "#/$defs/caption"}}, {"type": "null"}]}
+      },
+      "additionalProperties": false,
+      "if": {"properties": {"reviewed": {"const": true}}},
+      "then": {"properties": {"revision": {"type": "array", "items": {"$ref": "#/$defs/caption"}}}},
+      "else": {"properties": {"revision": {"type": "null"}}}
+    },
+    "search_hit": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "kind",
+        "transcript_id",
+        "clip_id",
+        "year",
+        "race",
+        "session_type",
+        "driver",
+        "driver_number",
+        "lap",
+        "team",
+        "reviewed",
+        "model",
+        "language",
+        "marker_utc",
+        "timing_basis",
+        "source_start",
+        "source_end",
+        "start",
+        "end",
+        "text",
+        "event_id",
+        "event_utc",
+        "offset_seconds"
+      ],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 1},
+        "kind": {"const": "search_hit"},
+        "transcript_id": {"type": "string", "pattern": "^f1t1_[0-9a-f]{64}$"},
+        "clip_id": {"$ref": "#/$defs/clip_id"},
+        "year": {"type": "integer"},
+        "race": {"type": "string", "pattern": "\\S"},
+        "session_type": {"type": "string", "pattern": "\\S"},
+        "driver": {"type": "string", "pattern": "\\S"},
+        "driver_number": {"type": "integer", "minimum": 0},
+        "lap": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "team": {"type": "string"},
+        "reviewed": {"type": "boolean"},
+        "model": {"type": "string", "pattern": "\\S"},
+        "language": {"type": "string", "pattern": "\\S"},
+        "marker_utc": {"$ref": "#/$defs/instant"},
+        "timing_basis": {"$ref": "#/$defs/timing"},
+        "source_start": {"type": "number", "minimum": 0},
+        "source_end": {"type": "number", "exclusiveMinimum": 0},
+        "start": {"type": "number", "minimum": 0},
+        "end": {"type": "number", "exclusiveMinimum": 0},
+        "text": {"type": "string", "pattern": "\\S"},
+        "event_id": {"anyOf": [{"type": "string", "pattern": "\\S"}, {"type": "null"}]},
+        "event_utc": {"anyOf": [{"$ref": "#/$defs/instant"}, {"type": "null"}]},
+        "offset_seconds": {"anyOf": [{"type": "number"}, {"type": "null"}]}
+      },
+      "additionalProperties": false
+    },
+    "search_results": {
+      "type": "object",
+      "required": ["schema_version", "kind", "hits"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 1},
+        "kind": {"const": "search_results"},
+        "hits": {"type": "array", "items": {"$ref": "#/$defs/search_hit"}}
+      },
+      "additionalProperties": false
+    },
+    "edit": {
+      "type": "object",
+      "required": [
+        "row",
+        "clip_id",
+        "sha256",
+        "driver",
+        "source_start",
+        "source_end",
+        "timeline_start",
+        "timeline_end",
+        "note"
+      ],
+      "properties": {
+        "row": {"type": "integer", "minimum": 1},
+        "clip_id": {"$ref": "#/$defs/clip_id"},
+        "sha256": {"anyOf": [{"type": "string", "pattern": "^[0-9a-f]{64}$"}, {"type": "null"}]},
+        "driver": {"type": "string", "pattern": "\\S"},
+        "source_start": {"type": "number", "minimum": 0},
+        "source_end": {"type": "number", "exclusiveMinimum": 0},
+        "timeline_start": {"type": "number", "minimum": 0},
+        "timeline_end": {"type": "number", "exclusiveMinimum": 0},
+        "note": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "edit_list": {
+      "type": "object",
+      "required": ["schema_version", "kind", "title", "gap_seconds", "entries"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 1},
+        "kind": {"const": "edit_list"},
+        "title": {"type": "string", "pattern": "\\S"},
+        "gap_seconds": {"type": "number", "minimum": 0},
+        "entries": {"type": "array", "items": {"$ref": "#/$defs/edit"}, "minItems": 1}
+      },
+      "additionalProperties": false
+    },
+    "model": {
+      "type": "object",
+      "required": ["model", "status", "bytes", "sha256"],
+      "properties": {
+        "model": {"type": "string", "pattern": "\\S"},
+        "status": {"enum": ["verified", "invalid", "missing", "removed"]},
+        "bytes": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      },
+      "additionalProperties": false
+    },
+    "models": {
+      "type": "object",
+      "required": ["schema_version", "kind", "action", "models"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 1},
+        "kind": {"const": "models"},
+        "action": {"enum": ["list", "doctor", "fetch", "import", "remove"]},
+        "models": {"type": "array", "items": {"$ref": "#/$defs/model"}},
+        "diagnostics": {"type": "object"}
+      },
+      "additionalProperties": false
+    },
+    "transcription_row": {
+      "type": "object",
+      "required": ["row", "clip_id", "status", "transcript"],
+      "properties": {
+        "row": {"type": "integer", "minimum": 1},
+        "clip_id": {"$ref": "#/$defs/clip_id"},
+        "status": {"enum": ["created", "cached", "reused", "missing", "ambiguous", "mismatched", "failed"]},
+        "transcript": {"anyOf": [{"$ref": "#/$defs/transcript"}, {"type": "null"}]}
+      },
+      "additionalProperties": false
+    },
+    "transcription": {
+      "type": "object",
+      "required": ["schema_version", "kind", "results"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 1},
+        "kind": {"const": "transcription"},
+        "results": {"type": "array", "items": {"$ref": "#/$defs/transcription_row"}}
       },
       "additionalProperties": false
     }

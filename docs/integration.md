@@ -95,6 +95,12 @@ such as segment bounds and matching race identities also run in the reader.
 | `project` | Saved project files and `project inspect --json` |
 | `project_resolution` | `project resolve --json` |
 | `availability` | `availability --json` |
+| `models` | `models list --json`, model checks and preparation reports |
+| `transcription` | [`transcribe --json`](transcription.md) with each input row and its status |
+| `transcript` | `transcribe --jsonl`, `transcript show --json` and explicit JSON exports |
+| `search_hit` | Each [`search --jsonl`](search.md) match |
+| `search_results` | `search --json` |
+| `edit_list` | [`edit-list --format json`](subtitles.md) |
 
 Existing provider reports, raw cue sheets, caches and CSV retain their
 own formats. Session JSON exports may include recording URLs and Python

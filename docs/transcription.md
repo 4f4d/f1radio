@@ -1,0 +1,113 @@
+# Transcribe local radio
+
+Start with a local timeline and recordings you can use. A [project](projects.md)
+can select just the clips or trims you need. A video link, event reference,
+missing MP3 or unbound segment alone cannot produce speech. No account,
+remote transcription service, background job or server is involved.
+
+## One session
+
+Install FFmpeg and `python -m pip install 'f1radio[transcribe]'` on a
+machine with compatible PyTorch wheels. Prepare a [verified model](models.md)
+once. Use `models import` to copy a checkpoint from disk. An explicit
+`f1radio models fetch base.en` can download it when you have a connection.
+The following steps work offline.
+
+```sh
+f1radio models doctor
+f1radio transcribe race.json --model base.en --offline --library drafts
+f1radio search "rain expected" --library drafts --json
+f1radio tui --file race.json --library drafts
+```
+
+The [browser](transcript-browser.md) needs the optional `tui` extra.
+Press **t** to find speech, **p** to listen and **e** to review the wording.
+Or [review](review.md) and [search](search.md) entirely from the CLI.
+The base package can import timed captions, edit text, search and export
+without Whisper, PyTorch or a model file.
+
+## Selected clips and restarts
+
+```sh
+f1radio transcribe cuts.json --timeline race.json --no-cache --library drafts --json
+f1radio transcribe race.json --library drafts --jsonl > drafts.jsonl
+f1radio transcript list --all-versions --library drafts
+```
+
+- The recognizer receives mono 16 kHz PCM from the selected interval.
+  A trim inside a bounded recording must stay inside the original segment.
+  `--timeline FILE` can be repeated for projects spanning multiple sessions.
+  `--no-cache` excludes cached session media from resolution. It still
+  permits reuse of completed transcripts. Recognition always runs offline.
+- Results use input order, starting at 1. A timeline uses timed rows in UTC
+  order and excludes lap-only bookmarks. `created` means a new draft,
+  `cached` means an existing transcript, and `reused` means another marker
+  already covered those exact bytes, bounds and settings. Only the original
+  draft can be reused across markers.
+- `missing`, `mismatched`, `ambiguous` and `failed` are incomplete rows.
+  The command tries remaining clips, reports errors to stderr and exits
+  nonzero for an incomplete or empty batch. Run it again after resolving the
+  problem. Completed records survive interruptions. `--json` includes every
+  result. `--jsonl` streams a transcript per successful row, including repeats.
+- Default model `base.en` runs on CPU. Choose `tiny.en` for a lighter
+  English model or `--model base --language fr` for French. A short
+  `--prompt 'intermediates, undercut'` can bias the wording. Check it against
+  the audio. The transcript records the prompt digest, and your shell may
+  retain the command. No recording is copied into the library.
+
+## What is stored
+
+Set `F1RADIO_LIBRARY` or pass `--library DIR`. The default is
+`~/.local/share/f1radio/transcripts`. Choose a private directory on a local
+filesystem with hard-link support. Each version gets an individual UTF-8
+JSON file. The library is separate from session cache cleanup. It contains
+speech, car and session details, source timing, the recording fingerprint,
+model provenance and any review. Keep backups and avoid a cloud-synced
+directory if you want the data to stay on this machine.
+
+Recognition reuse requires the same SHA-256, absolute source interval,
+backend and model version, language and decoding settings. A transcript
+ID also includes the marker ID. New audio or a different model leaves
+previous versions available. A rerun can refresh a marker's context while
+retaining the original wording and revision. Search uses the reviewed
+version first, then the latest saved version for each marker, edition
+and interval. For a cut, export prefers reviewed coverage and then the
+tightest covering interval. If competing editions cannot be distinguished,
+supply the matching local recording or use an isolated library.
+
+The model can invent or mishear words, especially names and numbers.
+Exact digital silence produces no cues. Review flags include
+`suspicious_repeat`, `invalid_segment_timing`, `cue_clipped`,
+`invalid_word_timing` and `no_speech`. A flag is a prompt to listen.
+An unflagged draft can still be wrong. A car code identifies a channel,
+which can also carry the engineer's voice.
+
+## Python integration
+
+```python
+import f1radio as radio
+
+store = radio.TranscriptStore("drafts")
+for result in radio.iter_transcribe("race.json", store=store, model="base.en"):
+    print(result.row, result.status)
+    if result.transcript:
+        print(result.transcript.transcript_id)
+
+for hit in radio.search_transcripts("rain expected", store=store):
+    print(hit.marker_utc, hit.transcript.entry.timing_basis, hit.text)
+    cut = hit.pick(lead=0.5, tail=1)
+```
+
+`transcribe()` collects the same results in a list. Pass a `RadioTimeline`,
+`Project` or JSON path. For a custom local recognizer, pass an `engine`
+with string attributes `model`, `language`, `backend` and `settings`.
+Its `recognize(source)` must honor the supplied `PlaybackSource` bounds
+and return a sequence of `Caption` objects and a sequence of review flags.
+Include every decoding input that affects reuse in the settings identifier.
+
+Use `Transcript.from_dict()` to read the versioned JSON. Transcript start
+and end are media seconds. Caption and word times are relative to that
+interval. `cue.word_at(seconds)` returns a validated timed word or
+`None`. Timings are estimates. A publication marker cannot establish
+when the first word was spoken. See [subtitle clocks](subtitles.md),
+[schemas](integration.md) and the [offline example](../examples/offline_transcripts.py).

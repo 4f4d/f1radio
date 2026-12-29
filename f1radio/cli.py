@@ -526,6 +526,7 @@ def main(argv: list[str] | None = None) -> None:
 
     tui = subparsers.add_parser("tui", help="Browse and play clips in the terminal (tui extra)")
     tui.add_argument("--file", help="Open a local timeline JSON file offline")
+    tui.add_argument("--library", help="Local transcript directory")
     tui.add_argument("--basic", action="store_true", help="Skip race context for session lookups")
     tui.set_defaults(func=_cmd_tui)
 
@@ -629,6 +630,9 @@ def main(argv: list[str] | None = None) -> None:
     from f1radio.queries import register_commands as register_queries
     from f1radio.project_cli import register_commands as register_projects
     from f1radio.schema import register_commands as register_schema
+    from f1radio import review, search, speech, subtitles, transcription
+    for module in (speech, transcription, search, review, subtitles):
+        module.register_commands(subparsers)
     register_schema(subparsers)
     register_availability(subparsers)
     register_cache(subparsers)

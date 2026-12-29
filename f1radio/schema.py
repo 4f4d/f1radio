@@ -11,7 +11,8 @@ from typing import Optional
 
 from f1radio.identity import row_id
 
-KINDS = ("timeline", "radio_batch", "event_matches", "project", "project_resolution", "availability")
+KINDS = ("timeline", "radio_batch", "event_matches", "project", "project_resolution", "availability",
+         "transcript", "search_hit", "search_results", "edit_list", "models", "transcription")
 
 
 def json_schema(kind: Optional[str] = None) -> dict:

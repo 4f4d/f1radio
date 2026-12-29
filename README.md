@@ -39,10 +39,29 @@ The library opens without network access. Press **n** to look up a session, use 
 | Space, u | Mark a row or clear all marks. Marks survive filtering within a session. |
 | e | Write a new JSON file with marked rows or, if none are marked, all visible rows. Review notes and links before sharing. The export omits audio, local bindings and recording URLs. |
 | a | Append marked timed clips or the current clip to a project. Marks stay in place. |
+| t | Search local speech, review captions, preview a match and add it to the project. |
 | c | Open the running order. Move a pick with u/d, remove it with x, open a project with o or save a new copy with s. |
 | b, o, ?, q | Return to the library, open a local file, show help or quit. |
 
 **Indexed** means a provider lists the recording. **Local** and **Segment** identify available local media. **Unbound** needs a matching recording. References and markers alone have no playable audio. Where a race has an empty index and a built-in recap, press **r** to inspect its references. UTC timestamps can describe publication or a race event. Check the timing label before using one as a speech cue.
+
+## Find a radio exchange offline
+
+With a local timeline and its audio, create a searchable library and save a captioned cut. Install FFmpeg and the optional recognizer first. Prepare the model once with the download command below or [import a verified checkpoint from disk](https://github.com/4f4d/f1radio/blob/main/docs/models.md).
+
+```sh
+python -m pip install 'f1radio[transcribe]'
+f1radio models fetch base.en
+f1radio transcribe race.json --offline
+f1radio search "rain expected"
+f1radio search "rain expected" --pick 1 --lead 0.5 --tail 1 -o rain.json
+f1radio subtitles rain.json --clock project --format srt -o rain.srt
+f1radio edit-list rain.json --format csv -o rain.csv
+```
+
+Only the explicit setup steps above use the network. The base package can import SRT or WebVTT, search, correct and export with no speech dependencies. Transcripts stay separate from audio caches and shared timelines. A model can mishear names, numbers and strategy calls. Use **t** in the [terminal browser](https://github.com/4f4d/f1radio/blob/main/docs/transcript-browser.md) to preview and review matches, or use `f1radio transcript` at the prompt.
+
+See [offline transcription](https://github.com/4f4d/f1radio/blob/main/docs/transcription.md), [search and custom events](https://github.com/4f4d/f1radio/blob/main/docs/search.md), [corrections](https://github.com/4f4d/f1radio/blob/main/docs/review.md) and [subtitle clocks](https://github.com/4f4d/f1radio/blob/main/docs/subtitles.md). Try the [Python example](https://github.com/4f4d/f1radio/blob/main/examples/offline_transcripts.py) with fictional captions and no audio.
 
 ## Build a replay or edit a shortlist
 

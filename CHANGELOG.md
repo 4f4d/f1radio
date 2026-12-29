@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-29
+
+- Transcribe verified local recordings and project trims with optional CPU Whisper and FFmpeg. Prepare models explicitly, inspect local dependencies and resume interrupted batches.
+- Search spoken phrases across captions, filter by race context and join results to user events. Press **t** in the terminal browser to preview, review and add padded picks.
+- Keep original drafts and edited revisions separate. Inspect validated word timings, review glossary suggestions and import corrected JSON, SRT or WebVTT.
+- Export captions on clip, project and replay clocks. Use explicit replay anchors or opt into labelled publication estimates. Export JSON or CSV edit lists.
+- Add Python APIs, JSON Lines streams, six additional schema kinds and a synthetic offline example. Existing session caches, timelines and base dependencies are unchanged.
+
 ## [1.8.0] - 2026-12-29
 
 - Follow frame changes with `RadioTimeline.between()` and `between_elapsed()`. Export every tied marker with `timeline --jsonl` and match your own events with `match`.

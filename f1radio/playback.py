@@ -25,7 +25,7 @@ from typing import Callable, Optional, Union
 
 from f1radio.audio import MAX_RECORDING_BYTES, valid_audio
 from f1radio.exceptions import PlaybackError
-from f1radio.models import Clip
+from f1radio.models import Clip, PlaybackSource
 from f1radio.replay import LapBookmark
 
 logger = logging.getLogger("f1radio")
@@ -157,10 +157,15 @@ class Preview:
         except ProcessLookupError:
             pass  # The player exited between completion and cancellation.
 
-    def play(self, item: Union[Clip, LapBookmark]) -> None:
+    def play(self, item: Union[Clip, LapBookmark, PlaybackSource]) -> None:
         if self._stopped:
             return
-        if isinstance(item, Clip) and item.segment:
+        if isinstance(item, PlaybackSource):
+            if (item.end is None or not os.path.isabs(item.path)
+                    or item.path.startswith(("//", "\\\\"))):
+                raise PlaybackError("Expected a bounded local playback source.")
+            stop, finish = _start_segment(item.path, item.start, item.end)
+        elif isinstance(item, Clip) and item.segment:
             path = item.recording_path
             if not path:
                 raise PlaybackError("No matching recording for this segment. Use f1radio attach")

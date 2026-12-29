@@ -69,13 +69,15 @@ class Dialog(ModalScreen):
                     keys(("↑ ↓", "Move"), ("Enter", "Inspect"), ("Esc", "Back / clear")),
                     "\n", keys(("/", "Filter"), ("Space", "Mark"), ("u", "Unmark all")),
                     "\n", keys(("p", "Play / stop"), ("d", "Download one")),
-                    "\n", keys(("a", "Add to project"), ("c", "Project")),
+                    "\n", keys(("a", "Add to project"), ("c", "Project"), ("t", "Speech")),
                     "\n", keys(("e", "Export JSON"), ("q", "Quit")), "\n\n",
                     "Search by driver, team, lap, event, source or audio state. ",
                     "Export includes marked rows across filters, or all visible rows if none are marked.\n\n",
                     "Add appends marked timed clips in log order across filters, or the current clip ",
                     "if none are marked. Repeats are allowed. Switch sessions to keep adding. ",
                     "In the project, use o to open or s to save a new file.\n\n",
+                    "Speech searches local transcripts across sessions. Use r for reviewed hits only, ",
+                    "e to review captions and i to adjust the preview and pick.\n\n",
                     "Local and Segment use your files. Indexed means listed by a provider. ",
                     "A reference or marker alone has no audio.",
                 ))
@@ -348,6 +350,7 @@ class RadioApp(App):
                 if self.data.allow_download:
                     items.append(("d", "Get"))
                 items.extend([("Enter", "Details"), ("b", "Library")])
+            items.append(("t", "Speech"))
             items.append(("c", "Project*" if self.project_dirty else "Project"))
             items.extend([("?", "Help"), ("q", "Quit")])
             for hide in ("b", "Enter", "d", "e", "Space", "↑↓", "p", "q", "o", "n", "r", "/"):
@@ -633,6 +636,11 @@ class RadioApp(App):
             self.push_screen(Dialog("Open session", message, mode="session", source=self.args.source), self._session)
         elif key == "o":
             self.push_screen(Dialog("Open timeline", "Read a local JSON file offline."), self._open)
+        elif key == "t":
+            from f1radio.transcript_tui import SpeechScreen
+
+            self._stop()
+            self.push_screen(SpeechScreen(), self._project_closed)
         elif key == "c":
             self._stop()
             self.push_screen(ProjectScreen(), self._project_closed)
