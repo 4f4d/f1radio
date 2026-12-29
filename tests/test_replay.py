@@ -116,3 +116,26 @@ def test_empty_timeline_and_cli(tmp_path, capsys):
     with pytest.raises(SystemExit) as stopped:
         main(["timeline", str(source), "--at", "2025-01-01T00:00:00"])
     assert stopped.value.code == 1
+
+
+def test_seek_matches_linear_reference_across_simultaneous_clips(tmp_path):
+    from datetime import timedelta
+
+    # A provider can list several drivers at the very same timestamp.
+    stamps = [
+        ("A", "2025-01-01T00:00:00.001Z", 1000),
+        ("B", "2025-01-01T05:30:00+05:30", 0),
+        ("C", "2024-12-31T23:59:59.999999Z", -1),
+        ("D", "2025-01-01T00:00:00Z", 0),
+        ("E", "2024-12-31T19:00:00-05:00", 0),
+    ]
+    markers = [dict(driver=code, date=stamp) for code, stamp, _ in stamps]
+    timeline = RadioTimeline.from_file(write(tmp_path / "markers.json", markers))
+    ordered = sorted(stamps, key=lambda item: item[2])
+    for offset in (0, 1001, -5, 999, 0, -1, -1, 1, 1000, -2):
+        at = NOW + timedelta(microseconds=offset)
+        expected = [code for code, _, position in ordered if position <= offset]
+        upcoming = [code for code, _, position in ordered if position > offset]
+        assert [clip.driver for clip in timeline.visible_at(at)] == expected
+        following = timeline.next_after(at)
+        assert (following.driver if following else None) == (upcoming[0] if upcoming else None)
