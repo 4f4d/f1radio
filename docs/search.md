@@ -14,7 +14,7 @@ A query matches consecutive words, including across caption boundaries. Capitali
 - Race, session and team match the complete stored label, ignoring case. A lap filter skips unknown laps, shown as `?`.
 - A saved correction immediately replaces the draft in search. Use `--reviewed-only` to skip unreviewed drafts. Check uncertain wording against the audio.
 - Each result covers the first through last matching captions. Repeated matches within the same caption range produce a single row. Results are ordered by marker UTC, then car number, clip ID, transcript ID and caption times.
-- Each query builds a temporary in-memory SQLite FTS5 index of the selected transcripts. A scan uses the same matching rules if SQLite or FTS5 is unavailable. There is no on-disk search index to maintain.
+- Each query builds a temporary in-memory SQLite FTS5 index of the selected transcripts. A scan uses the same matching rules if SQLite or FTS5 is unavailable. Literal search needs no on-disk index. [Ranked search](ranked.md) and similar calls use a separate [local index](index.md).
 
 ## Preview or save a result
 

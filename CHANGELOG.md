@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-29
+
+- Compare optional roster-guided and second-pass Whisper drafts. Preview disagreements, keep review history, restore revisions and save personal search spellings.
+- Rank calls by racing phrases or an optional local MiniLM model. Find similar quotes, inspect evidence, filter by strategy and rebuild private SQLite indexes on demand.
+- Press F2, F3 or F4 in the Speech browser to search by meaning, review uncertain calls or compare exchanges across cars.
+- Join nearby events and timeline context, report exact duplicate recordings and export conversations as ordered projects with subtitles and edit lists.
+- Measure speech and retrieval on local labelled examples. Add Python APIs and eleven version 2 JSON kinds.
+- The default schema now covers both versions. Use `schema --wire-version 1` for the original union. The `all` extra includes optional semantic dependencies. Base dependencies, literal search and single-pass transcription are unchanged. See [migration](docs/migration.md).
+
 ## [1.9.0] - 2026-12-29
 
 - Transcribe verified local recordings and project trims with optional CPU Whisper and FFmpeg. Prepare models explicitly, inspect local dependencies and resume interrupted batches.

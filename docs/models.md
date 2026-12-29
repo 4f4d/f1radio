@@ -85,6 +85,19 @@ between windows. The prompt is optional. The settings record its SHA-256
 digest, so avoid including secrets or private details. Prompts can influence
 the draft itself.
 
+For [session vocabulary and comparisons](vocabulary.md), the engine can
+share one loaded model between variants. In Python,
+`engine.variant(prompt="North, West.", beam_size=5)` returns another
+recognizer with separate settings. Omitting `beam_size` keeps the default
+decoder. A wider search can still make the same mistake.
+
+Immediately after `engine.recognize(source)`, inspect
+`engine.word_confidence` for pairs of `(Word, probability)`. These are
+Whisper's estimates for validated word timings. Missing, invalid and
+out-of-range values are omitted. Scores stay in memory on that engine
+until the next recognition call. Saved transcript JSON keeps the original
+word fields. Treat the scores as cues to listen, never as proof of accuracy.
+
 Cue times start at zero in the chosen interval. The engine retains segment
 captions and reports review flags. `digital_silence` means all PCM samples
 were zero and inference was skipped. `no_speech` means no usable cue remained.

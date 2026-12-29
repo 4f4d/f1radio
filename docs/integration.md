@@ -76,13 +76,13 @@ Keep the entry order too. A driver and UTC pair can refer to several recordings.
 ## Schema version 1
 
 ```sh
-f1radio schema > f1radio-v1.json
+f1radio schema --wire-version 1 > f1radio-v1.json
 f1radio schema radio_batch > batch-schema.json
 ```
 
 The bundled [JSON Schema](../f1radio/v1.schema.json) uses Draft 2020-12
 and only local references. Python's `f1radio.json_schema(kind)` returns a
-fresh dictionary. Omit the argument for the union. Validate each JSON
+fresh dictionary. Use `json_schema(version=1)` for just version 1. Validate each JSON
 Lines record separately. Always check `schema_version` and `kind` before
 reading fields. Unknown timeline versions fail explicitly. Semantic checks
 such as segment bounds and matching race identities also run in the reader.
@@ -107,3 +107,19 @@ own formats. Session JSON exports may include recording URLs and Python
 exports can include local paths. Use `share` for a portable timeline.
 Review any text and video references before distributing a file. The
 [media notice](../NOTICE) covers the distinction between code and recordings.
+
+## Schema version 2
+
+`f1radio schema --wire-version 2` prints the standalone [second schema](../f1radio/v2.schema.json).
+`f1radio schema` and `json_schema()` return the union across versions.
+Old projects and literal hits keep their wire version. See the
+[upgrade guide](migration.md) and [offline example](../examples/offline_analysis.py).
+
+| Kind | Producer |
+| --- | --- |
+| `ranked_hit`, `ranked_results` | [Semantic search and similar calls](ranked.md) with JSON Lines or JSON |
+| `review_item`, `review_queue` | [Compare drafts](quality.md) and `review --json` |
+| `review_history`, `aliases` | `transcript history ID --json` and `alias list --json` |
+| `index_status` | [Index maintenance](index.md) with `--json` |
+| `conversation`, `conversations`, `duplicates` | [Grouped calls](conversations.md) and duplicate reports |
+| `benchmark` | [Local evaluation](benchmark.md) with `--json` |

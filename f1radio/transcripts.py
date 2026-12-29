@@ -9,7 +9,9 @@ import hashlib
 import json
 import os
 import re
+import stat
 import tempfile
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Iterable, Optional, Union
@@ -59,6 +61,28 @@ def write_new(path, text: str) -> None:
 
 def _private(path, flags):
     return os.open(path, flags, 0o600)
+
+
+def _atomic_json(path: Path, data: dict, *, new=False, preserve_order=False):
+    payload = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    if len(payload) > _LIMIT:
+        raise ValueError("Library record exceeds 8 MiB")
+    path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    temporary = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    try:
+        with temporary:
+            temporary.write(payload)
+            temporary.flush()
+            os.fsync(temporary.fileno())
+        if new:
+            os.link(temporary.name, path)
+        else:
+            if preserve_order:
+                original = path.stat()
+                os.utime(temporary.name, ns=(original.st_atime_ns, original.st_mtime_ns))
+            os.replace(temporary.name, path)
+    finally:
+        Path(temporary.name).unlink(missing_ok=True)
 
 
 @dataclass(frozen=True)
@@ -209,6 +233,10 @@ class Transcript:
                 self.model, self.language, self.settings)
 
     @property
+    def _interval(self) -> tuple:
+        return self.clip_id, self.entry.sha256, self.start, self.end
+
+    @property
     def transcript_id(self) -> str:
         key = json.dumps([self.clip_id, *self._audio_key], separators=(",", ":"))
         return "f1t1_" + hashlib.sha256(key.encode("ascii")).hexdigest()
@@ -272,14 +300,25 @@ class TranscriptStore:
         paths.sort(key=lambda p: (p.stat().st_mtime_ns, p.name), reverse=True)
         return [self._read(p.stem) for p in paths]
 
-    def all(self) -> list[Transcript]:
-        """Prefer reviewed text, then the latest version of each clip, edition and interval."""
-        active = {}
+    def _groups(self) -> list[list[Transcript]]:
+        """Return matching decodes with the active record first in each group."""
+        groups = {}
         for record in self.versions():
-            key = (record.clip_id, record.entry.sha256, record.start, record.end)
-            if key not in active or (record.reviewed and not active[key].reviewed):
-                active[key] = record
-        return sorted(active.values(), key=lambda r: (_timestamp(r.entry.date), r.transcript_id))
+            groups.setdefault(record._interval, []).append(record)
+
+        def priority(record):
+            if record.reviewed:
+                return 0
+            # An extra decoding pass is evidence for review, never a promotion.
+            return 2 if record.settings.startswith("pass=second ") else 1
+
+        for group in groups.values():
+            group.sort(key=priority)
+        return sorted(groups.values(), key=lambda g: (_timestamp(g[0].entry.date), g[0].transcript_id))
+
+    def all(self) -> list[Transcript]:
+        """Prefer reviews, then the latest primary draft of each clip, edition and interval."""
+        return [group[0] for group in self._groups()]
 
     def get(self, identifier: str) -> Transcript:
         if _ID.fullmatch(identifier):
@@ -322,43 +361,116 @@ class TranscriptStore:
             raise ValueError("Ambiguous transcript edition or interval")
         return best
 
-    def _write(self, record, *, new=False):
-        path = self._path(record.transcript_id)
-        payload = json.dumps(record.to_dict(), ensure_ascii=False, allow_nan=False).encode("utf-8")
-        if len(payload) > _LIMIT:
-            raise ValueError("Transcript exceeds 8 MiB")
+    @contextmanager
+    def _writing(self):
+        """Serialize local read-modify-write operations, including across processes."""
+        path = self.directory / ".transcripts.lock"
+        if self.directory.is_symlink() or path.is_symlink():
+            raise ValueError("Choose a transcript library without symbolic links")
         self.directory.mkdir(parents=True, mode=0o700, exist_ok=True)
-        temporary = tempfile.NamedTemporaryFile(dir=self.directory, delete=False)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
         try:
-            with temporary:
-                temporary.write(payload)
-                temporary.flush()
-                os.fsync(temporary.fileno())
-            if new:
-                os.link(temporary.name, path)
-            else:
-                os.replace(temporary.name, path)
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise ValueError("Invalid transcript library lock file")
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as error:
+                raise ValueError("Cannot lock the transcript library. Retry after other writers finish") from error
+            yield
         finally:
-            Path(temporary.name).unlink(missing_ok=True)
+            # Closing releases the lock, including on process exit. Never unlink a live lock file.
+            os.close(fd)
+
+    def _write(self, record, *, new=False, preserve_order=False):
+        _atomic_json(self._path(record.transcript_id), record.to_dict(), new=new,
+                     preserve_order=preserve_order)
         return record
 
     def save(self, transcript: Transcript) -> Transcript:
         """Save once. Reruns cannot replace an existing draft or correction."""
-        try:
-            return self._write(transcript, new=True)
-        except FileExistsError:
-            return self._read(transcript.transcript_id)
+        with self._writing():
+            try:
+                return self._write(transcript, new=True)
+            except FileExistsError:
+                return self._read(transcript.transcript_id)
 
-    def _refresh(self, candidate: Transcript) -> Transcript:
-        """Update marker context without replacing saved speech or review state."""
-        existing = self._read(candidate.transcript_id)
+    def _refresh(self, candidate: Transcript, *, siblings=None) -> Transcript:
+        """Refresh matching versions without promoting one over another."""
+        with self._writing():
+            current = self._read(candidate.transcript_id)
+            if siblings is None:
+                siblings = (r.transcript_id for r in self.versions() if r._interval == current._interval)
+            for identifier in siblings:
+                if identifier != current.transcript_id:
+                    other = self._read(identifier)
+                    if other._interval != current._interval:
+                        raise ValueError("Mismatched transcript interval")
+                    self._context(other, candidate)
+            return self._context(current, candidate)
+
+    def _context(self, existing, candidate):
         updated = replace(existing, entry=candidate.entry,
                           lap=existing.lap if candidate.lap is None else candidate.lap,
                           team=candidate.team or existing.team)
-        return existing if existing == updated else self._write(updated)
+        return existing if existing == updated else self._write(updated, preserve_order=True)
+
+    def _snapshots(self, record):
+        root = self.directory / "history"
+        directory = root / record.transcript_id
+        if root.is_symlink() or directory.is_symlink():
+            raise ValueError("Choose a review history without symbolic links")
+        paths = sorted(directory.glob("*.json"), reverse=True)
+        if any(p.is_symlink() or not re.fullmatch(r"[0-9]{16}\.json", p.name) for p in paths):
+            raise ValueError("Invalid review history file")
+        return directory, paths
+
+    def history(self, identifier: str) -> list[Transcript]:
+        """Prior states of one transcript, most recent first, excluding the current state."""
+        record = self.get(identifier)
+        _, paths = self._snapshots(record)
+        history = []
+        for path in paths:
+            snapshot = Transcript.from_dict(read_json(path))
+            if snapshot.transcript_id != record.transcript_id or snapshot.draft != record.draft:
+                raise ValueError("Review history does not match the selected draft")
+            history.append(snapshot)
+        return history
+
+    def _revise(self, current, revision, *, candidate=None):
+        with self._writing():
+            if self._read(current.transcript_id) != current:
+                raise ValueError("Transcript changed. Reload before reviewing")
+            if candidate is not None and not any(
+                    group[0] == current and candidate in group for group in self._groups()):
+                raise ValueError("Transcript changed. Reload the review queue")
+            updated = replace(current, revision=revision)
+            if updated == current:
+                return current
+            directory, paths = self._snapshots(current)
+            number = int(paths[0].stem) + 1 if paths else 1
+            snapshot = directory / f"{number:016d}.json"
+            _atomic_json(snapshot, current.to_dict(), new=True)
+            try:
+                return self._write(updated)
+            except (ValueError, OSError):
+                snapshot.unlink(missing_ok=True)
+                raise
 
     def review(self, identifier: str, cues: Iterable[Caption]) -> Transcript:
-        return self._write(replace(self.get(identifier), revision=tuple(cues)))
+        return self._revise(self.get(identifier), tuple(cues))
 
-    def restore(self, identifier: str) -> Transcript:
-        return self._write(replace(self.get(identifier), revision=None))
+    def restore(self, identifier: str, *, history: Optional[int] = None) -> Transcript:
+        """Return to the draft or a previous review, retaining current marker context."""
+        current = self.get(identifier)
+        revision = None
+        if history is not None:
+            snapshots = self.history(current.transcript_id)
+            if type(history) is not int or not 1 <= history <= len(snapshots):
+                raise ValueError("Choose an existing history row starting at 1")
+            revision = snapshots[history - 1].revision
+        return self._revise(current, revision)

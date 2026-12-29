@@ -168,3 +168,22 @@ def test_rerun_refreshes_context_and_segment_but_preserves_human_review():
         assert result.transcript.entry.segment == f.Segment(low, 2)
         assert f.subtitle_cues(project, store, clock="project")[0].text == "Box"
     assert len(engine.calls) == 2
+
+
+def test_plain_cached_rerun_updates_reviewed_second_pass_lap():
+    class Variants(Engine):
+        def variant(self, **kwargs):
+            return self
+
+    engine = Variants()
+    source = write("private.mp3")
+    result, = f.transcribe(source, engine=engine, second_pass="always")
+    store = f.TranscriptStore()
+    second = next(r for r in store.versions() if r.settings.startswith("pass=second "))
+    assert store.all() == [result.transcript]
+    review = store.review(second.transcript_id, [f.Caption(0, 0.1, "Stay out")])
+    source.clips[0].lap = 17
+    repeated, = f.transcribe(source, engine=engine)
+    assert repeated.status == "cached" and len(engine.calls) == 2
+    assert store.all() == [replace(review, lap=17)]
+    assert f.search_transcripts("Stay out", lap=17, store=store)

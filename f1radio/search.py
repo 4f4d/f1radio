@@ -133,23 +133,11 @@ def _label(value):
     return value.strip().casefold()
 
 
-def search_transcripts(
-    query: str, *, store: Optional[TranscriptStore] = None,
-    driver: Optional[Union[str, int]] = None, year: Optional[int] = None,
-    race: Optional[str] = None, session: Optional[str] = None, lap: Optional[int] = None,
-    team: Optional[str] = None, reviewed_only: bool = False,
-    events: Optional[Sequence[Mapping]] = None, before: float = 5, after: float = 15,
-    prefix: bool = False,
-) -> list[SearchHit]:
-    """Find a literal word sequence across cue breaks, optionally near event markers.
-
-    With prefix=True only the final query word may be incomplete. Event windows
-    are inclusive and apply to marker UTC, never to an inferred speech time.
-    """
-    if not isinstance(query, str) or not (terms := _words(query)):
-        raise ValueError("Search requires at least one letter or digit")
-    if type(reviewed_only) is not bool or type(prefix) is not bool:
-        raise ValueError("Expected boolean reviewed_only and prefix options")
+def _record_filter(*, driver=None, year=None, race=None, session=None, lap=None,
+                   team=None, reviewed_only=False):
+    """Shared metadata predicates for local transcript queries."""
+    if type(reviewed_only) is not bool:
+        raise ValueError("Expected a boolean reviewed_only option")
     if year is not None and (type(year) is not int or year <= 0):
         raise ValueError("Expected a positive year")
     if lap is not None and (type(lap) is not int or lap < 0):
@@ -174,6 +162,28 @@ def search_transcripts(
             and (team is None or team == record.team.casefold())
         )
 
+    return selected
+
+
+def search_transcripts(
+    query: str, *, store: Optional[TranscriptStore] = None,
+    driver: Optional[Union[str, int]] = None, year: Optional[int] = None,
+    race: Optional[str] = None, session: Optional[str] = None, lap: Optional[int] = None,
+    team: Optional[str] = None, reviewed_only: bool = False,
+    events: Optional[Sequence[Mapping]] = None, before: float = 5, after: float = 15,
+    prefix: bool = False,
+) -> list[SearchHit]:
+    """Find a literal word sequence across cue breaks, optionally near event markers.
+
+    With prefix=True only the final query word may be incomplete. Event windows
+    are inclusive and apply to marker UTC, never to an inferred speech time.
+    """
+    if not isinstance(query, str) or not (terms := _words(query)):
+        raise ValueError("Search requires at least one letter or digit")
+    if type(reviewed_only) is not bool or type(prefix) is not bool:
+        raise ValueError("Expected boolean reviewed_only and prefix options")
+    selected = _record_filter(driver=driver, year=year, race=race, session=session,
+                              lap=lap, team=team, reviewed_only=reviewed_only)
     library = store if store is not None else TranscriptStore()
     records = [record for record in library.all() if selected(record)]
     hits = [hit for record in _candidates(records, terms, prefix)
@@ -181,6 +191,11 @@ def search_transcripts(
     hits.sort(key=lambda hit: (hit.marker_utc, hit.transcript.entry.driver_number,
                                hit.transcript.clip_id, hit.transcript.transcript_id,
                                hit.start, hit.end))
+    return _near_events(hits, events, before, after)
+
+
+def _near_events(hits, events, before, after):
+    """Join hits in marker order to all matching event windows."""
     if events is None:
         return hits
 
@@ -211,13 +226,33 @@ def _run(args):
         events = read_json(args.events)
         if not isinstance(events, list):
             raise ValueError("Expected an array of events")
-    hits = search_transcripts(
-        args.query, store=TranscriptStore(args.library), driver=args.driver,
+    filters = dict(
+        store=TranscriptStore(args.library), driver=args.driver,
         year=args.year, race=args.race, session=args.session, lap=args.lap, team=args.team,
-        prefix=args.prefix, reviewed_only=args.reviewed_only, events=events,
+        reviewed_only=args.reviewed_only, events=events,
         before=5 if args.before is None else args.before,
         after=15 if args.after is None else args.after,
     )
+    if args.semantic:
+        from f1radio.ranked import ranked_search, similar
+
+        embedder = None
+        if args.model_dir is not None:
+            from f1radio.embeddings import MiniLM
+
+            embedder = MiniLM(args.model_dir)
+        backend = "hybrid" if embedder is not None else "rules"
+        filters.update(strategy=args.strategy, embedder=embedder,
+                       limit=10 if args.limit is None else args.limit)
+        if args.similar:
+            hits = similar(args.identifier, start=args.start, end=args.end, **filters)
+        else:
+            hits = ranked_search(args.query, **filters)
+    else:
+        if args.model_dir is not None or args.limit is not None or args.strategy is not None:
+            raise ValueError("--model-dir, --strategy and --limit require --semantic")
+        hits = search_transcripts(args.query, prefix=args.prefix, **filters)
+
     if row is not None:
         if not 1 <= row <= len(hits):
             raise ValueError("Choose an existing result row starting at 1")
@@ -231,12 +266,16 @@ def _run(args):
             _play(project.resolve(timelines, use_cache=not timelines)[0])
 
     if args.json:
-        print(json.dumps(dict(schema_version=1, kind="search_results",
-                              hits=[hit.to_dict() for hit in hits]), allow_nan=False))
+        result = dict(schema_version=1, kind="search_results", hits=[hit.to_dict() for hit in hits])
+        if args.semantic:
+            result.update(schema_version=2, kind="ranked_results", backend=backend)
+        print(json.dumps(result, allow_nan=False))
     elif args.jsonl:
         for hit in hits:
             print(json.dumps(hit.to_dict(), allow_nan=False))
     else:
+        if args.semantic:
+            print(f"Ranking with {backend} (scores are not probabilities)")
         print("1 match" if len(hits) == 1 else f"{len(hits)} matches")
         for n, hit in enumerate(hits, 1):
             record = hit.transcript
@@ -247,15 +286,35 @@ def _run(args):
             print(_text(f"{n:>3}  {entry.year} {entry.race} {entry.session_type}  {entry.driver}  "
                         f"lap {lap}  {state}  {entry.timing_basis}{event}  "
                         f"{hit.start:g}–{hit.end:g}s  {hit.text}"))
+            if args.semantic:
+                print(_text(f"     {hit.score:.3f}  {', '.join(hit.reasons)}"))
         if args.pick is not None:
             print(f"Saved row {args.pick} to a new project")
 
 
 def register_commands(subparsers):
-    parser = subparsers.add_parser("search", help="Search local transcript phrases offline")
-    parser.add_argument("query", help="Literal phrase, which can span multiple captions")
+    parser = subparsers.add_parser("search", help="Search local transcripts offline")
+    parser.add_argument("query", help="Literal phrase or a ranked query with --semantic")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--prefix", action="store_true", help="Match a prefix of the last word")
+    mode.add_argument("--semantic", action="store_true", help="Rank words and racing concepts")
+    parser.set_defaults(similar=False)
+    _options(parser)
+
+    parser = subparsers.add_parser("similar", help="Find related calls in other clips offline")
+    parser.add_argument("identifier", help="Transcript ID or unambiguous clip ID")
+    parser.add_argument("--start", type=float, help="Source interval start, relative to transcript")
+    parser.add_argument("--end", type=float, help="Source interval end, relative to transcript")
+    parser.set_defaults(semantic=True, similar=True)
+    _options(parser)
+
+
+def _options(parser):
     parser.add_argument("--library", metavar="DIR", help="Local transcript directory")
-    parser.add_argument("--prefix", action="store_true", help="Match a prefix of the last word")
+    parser.add_argument("--offline", action="store_true", help="Local files only (always active)")
+    parser.add_argument("--model-dir", metavar="DIR", help="Add local MiniLM vectors to ranking")
+    parser.add_argument("--limit", type=int, help="Maximum ranked hits (default 10)")
+    parser.add_argument("--strategy", metavar="LABEL", help="Require a ranked concept, e.g. pit_in")
     parser.add_argument("--reviewed-only", action="store_true", help="Exclude drafts")
     parser.add_argument("--driver", help="Driver code or number")
     parser.add_argument("--year", type=int)

@@ -35,7 +35,7 @@ def store(tmp_path, monkeypatch):
 def test_isolated_private_library_and_immutable_draft(store):
     assert not store.all() and not store.directory.exists()
     saved = store.save(RECORD)
-    path = next(store.directory.iterdir())
+    path, = store.directory.glob("f1t1_*.json")
     if os.name != "nt":
         assert not stat.S_IMODE(path.stat().st_mode) & 0o077
         assert not stat.S_IMODE(store.directory.stat().st_mode) & 0o077

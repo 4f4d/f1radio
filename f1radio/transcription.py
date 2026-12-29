@@ -5,7 +5,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -16,6 +18,7 @@ from f1radio.projects import Project, Resolution
 from f1radio.replay import RadioTimeline
 from f1radio.speech import WhisperEngine
 from f1radio.transcripts import Transcript, TranscriptStore, entries, read_input
+from f1radio.vocabulary import session_id, vocabularies
 
 
 @dataclass(frozen=True)
@@ -48,7 +51,8 @@ def _resolve(source, timelines, use_cache):
     return rows
 
 
-def _one(row: int, match: Resolution, engine, store, versions, drafts, context):
+def _one(row: int, match: Resolution, engine, store, versions, drafts, context, siblings,
+         *, names=(), beam=False):
     source, media = match.source, match._media
     entry = match.entry
     if source is None or media is None:
@@ -58,11 +62,21 @@ def _one(row: int, match: Resolution, engine, store, versions, drafts, context):
                     trim=None, tags=(), note="", favourite=False)
     end = media.duration_seconds if source.end is None else source.end
     lap, team = context.get(entry.clip_id, (None, ""))
+    settings = engine.settings
+    if names:
+        digest = hashlib.sha256(_prompt(names).encode()).hexdigest()
+        if f"prompt_sha256={digest}" not in settings:
+            settings = f"prompt_sha256={digest} {settings}"
+        settings = f"context=roster {settings}"
+    if beam:
+        if "beam_size=5" not in settings.split():
+            settings += " beam_size=5"
+        settings = f"pass=second {settings}"
     candidate = Transcript(entry, source.start, end, (), model=engine.model, backend=engine.backend,
-                           settings=engine.settings, language=engine.language, lap=lap, team=team)
+                           settings=settings, language=engine.language, lap=lap, team=team)
     existing = versions.get(candidate.transcript_id)
     if existing:
-        current = store._refresh(candidate)
+        current = store._refresh(candidate, siblings=siblings[candidate._interval])
         versions[current.transcript_id] = current
         return TranscriptionResult(row, entry.clip_id, "cached", current)
     reusable = drafts.get(candidate._audio_key)
@@ -71,25 +85,65 @@ def _one(row: int, match: Resolution, engine, store, versions, drafts, context):
         status = "reused"
     else:
         cues, flags = engine.recognize(PlaybackSource(source.path, source.start, end))
+        if names:
+            cues, flags = tuple(cues), tuple(flags)
+            text = " ".join(c.text for c in cues).casefold()
+            if any(re.search(r"(?<!\w)" + re.escape(n.casefold()) + r"(?!\w)", text) for n in names):
+                flags += ("name",)
+            if any(score < 0.5 for _, score in getattr(engine, "word_confidence", ())):
+                flags += ("low_word_confidence",)
         status = "created"
     if not media.path:
         return TranscriptionResult(row, entry.clip_id, "mismatched")
     record = store.save(replace(candidate, draft=tuple(cues), flags=tuple(flags)))
+    siblings.setdefault(record._interval, set()).add(record.transcript_id)
     versions[record.transcript_id] = drafts[record._audio_key] = record
     return TranscriptionResult(row, entry.clip_id, status, record)
+
+
+def _prompt(names):
+    return ", ".join(names) + "."
+
+
+def _uncertain(plain, selected, reviewed):
+    from f1radio.quality import risks
+
+    if plain.reviewed or selected.reviewed or selected._interval in reviewed:
+        return False
+    if risks(selected) or (plain is not selected and risks(plain)):
+        return True
+    return re.findall(r"\w+", plain.text.casefold()) != re.findall(r"\w+", selected.text.casefold())
 
 
 def iter_transcribe(
     source: Union[Project, RadioTimeline, str, Path], *, store: Optional[TranscriptStore] = None,
     model: str = "base.en", language: str = "en", model_dir=None, prompt: str = "",
     timelines: Iterable[RadioTimeline] = (), use_cache: bool = True, engine=None,
+    context: str = "off", roster: Optional[Union[str, Path]] = None, second_pass: str = "off",
 ) -> Iterator[TranscriptionResult]:
     """Commit each successful draft before yielding it, so interrupted batches resume.
 
     A custom local engine supplies model, language, backend and settings strings
     plus recognize(PlaybackSource) returning (relative captions, review flags).
     The engine is responsible for respecting playback bounds and staying offline.
+    Optional roster and beam decodes use engine.variant(prompt=..., beam_size=...).
+    Context auto retains the plain draft. The additional beam pass is for review.
     """
+    if context not in ("off", "auto"):
+        raise ValueError("Expected context off or auto")
+    if second_pass not in ("off", "uncertain", "always"):
+        raise ValueError("Expected second_pass off, uncertain or always")
+    if roster is not None and context != "auto":
+        raise ValueError("--roster requires --context auto")
+    if not isinstance(prompt, str):
+        raise ValueError("Expected a text prompt")
+    if engine is not None and (context == "auto" or second_pass != "off"):
+        configured = getattr(engine, "prompt", "")
+        if configured and prompt.strip() and configured != prompt.strip():
+            raise ValueError("Use the same prompt on the engine and transcription")
+        prompt = configured or prompt
+    if prompt.strip() and context == "auto":
+        raise ValueError("Use --prompt or --context auto separately")
     if not isinstance(source, (Project, RadioTimeline)):
         source = read_input(source)
     if engine is None:
@@ -97,15 +151,45 @@ def iter_transcribe(
     store = store if store is not None else TranscriptStore()
     timelines = list(timelines)
     matches = _resolve(source, timelines, use_cache)
-    context = {clip.clip_id: (clip.lap, clip.team or "")
-               for timeline in timelines for clip in timeline.clips}
     if isinstance(source, RadioTimeline):
-        context.update({clip.clip_id: (clip.lap, clip.team or "") for clip in source.clips})
+        timelines.append(source)
+    metadata = {clip.clip_id: (clip.lap, clip.team or "")
+                for timeline in timelines for clip in timeline.clips}
+    rosters = {}
+    if context == "auto":
+        rosters = vocabularies((m.entry for m in matches), timelines, roster=roster, use_cache=use_cache)
+    if (any(rosters.values()) or second_pass != "off") and not callable(getattr(engine, "variant", None)):
+        raise ValueError("The local engine must support variant(prompt=..., beam_size=...) for extra passes")
+    variants = {}
+
+    def variant(names, beam=False):
+        hint = _prompt(names) if names else prompt
+        key = hint, beam
+        if key not in variants:
+            variants[key] = engine.variant(prompt=hint, beam_size=5 if beam else None)
+        return variants[key]
+
     versions = {record.transcript_id: record for record in store.versions()}
     drafts = {record._audio_key: record for record in reversed(list(versions.values()))}
+    reviewed = {r._interval for r in versions.values() if r.reviewed} if second_pass == "uncertain" else set()
+    siblings = {}
+    for record in versions.values():
+        siblings.setdefault(record._interval, set()).add(record.transcript_id)
+    args = store, versions, drafts, metadata, siblings
     for row, match in enumerate(matches, 1):
         try:
-            result = _one(row, match, engine, store, versions, drafts, context)
+            result = _one(row, match, engine, *args)
+            plain = result.transcript
+            names = rosters.get(session_id(match.entry), ())
+            if plain and names:
+                result = _one(row, match, variant(names), *args, names=names)
+            if result.transcript and (
+                second_pass == "always"
+                or (second_pass == "uncertain" and _uncertain(plain, result.transcript, reviewed))
+            ):
+                extra = _one(row, match, variant(names, True), *args, names=names, beam=True)
+                if extra.transcript is None:
+                    result = extra
         except (ValueError, OSError) as error:
             result = TranscriptionResult(row, match.entry.clip_id, "failed", error=str(error))
         yield result
@@ -122,6 +206,7 @@ def _cmd_transcribe(args):
     rows = iter_transcribe(
         args.file, store=TranscriptStore(args.library), model=args.model, model_dir=args.model_dir,
         language=args.language, prompt=args.prompt, use_cache=not args.no_cache,
+        context=args.context, roster=args.roster, second_pass=args.second_pass,
         timelines=[RadioTimeline.from_file(path) for path in args.timeline],
     )
     failed = count = 0
@@ -158,9 +243,14 @@ def register_commands(subparsers):
     parser.add_argument("--model-dir", help="Directory of prepared checkpoints")
     parser.add_argument("--language", default="en", help="Whisper language code (default en)")
     parser.add_argument("--prompt", default="", help="Optional local vocabulary hint, included by digest in the cache key")
+    parser.add_argument("--context", choices=("off", "auto"), default="off",
+                        help="Save a second draft with available session names (default off)")
+    parser.add_argument("--roster", metavar="FILE", help="Use this local CSV for --context auto")
+    parser.add_argument("--second-pass", choices=("off", "uncertain", "always"), default="off",
+                        help="Keep a beam-search alternative for review (default off)")
     parser.add_argument("--offline", action="store_true", help="Use local files only (always enabled)")
     parser.add_argument("--timeline", action="append", default=[], help="Additional trusted local timeline, repeatable")
-    parser.add_argument("--no-cache", action="store_true", help="Skip local session caches when resolving audio")
+    parser.add_argument("--no-cache", action="store_true", help="Skip cached session audio and driver metadata")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--json", action="store_true", help="Versioned batch report, including unavailable rows")
     group.add_argument("--jsonl", action="store_true", help="Stream each saved transcript to stdout")

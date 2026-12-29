@@ -26,6 +26,23 @@ Or [review](review.md) and [search](search.md) entirely from the CLI.
 The base package can import timed captions, edit text, search and export
 without Whisper, PyTorch or a model file.
 
+## Compare local drafts
+
+The default remains a single decode. To keep the original and try a
+[short driver roster](vocabulary.md), run the following commands.
+
+```sh
+f1radio transcribe race.json --context auto --second-pass uncertain --library drafts
+f1radio review --uncertain --library drafts
+f1radio transcript list --all-versions --library drafts
+```
+
+If the session has only car codes, supply `--context auto --roster drivers.csv`.
+Without usable names, the first draft stands. The optional beam pass uses
+the same media bounds and prompt as the selected decode. It costs extra CPU
+time and adds an alternative for review. Even agreement across all passes
+can miss a cancellation or introduce a name that was never spoken.
+
 ## Selected clips and restarts
 
 ```sh
@@ -37,7 +54,7 @@ f1radio transcript list --all-versions --library drafts
 - The recognizer receives mono 16 kHz PCM from the selected interval.
   A trim inside a bounded recording must stay inside the original segment.
   `--timeline FILE` can be repeated for projects spanning multiple sessions.
-  `--no-cache` excludes cached session media from resolution. It still
+  `--no-cache` excludes cached session media and roster metadata. It still
   permits reuse of completed transcripts. Recognition always runs offline.
 - Results use input order, starting at 1. A timeline uses timed rows in UTC
   order and excludes lap-only bookmarks. `created` means a new draft,
@@ -70,8 +87,9 @@ backend and model version, language and decoding settings. A transcript
 ID also includes the marker ID. New audio or a different model leaves
 previous versions available. A rerun can refresh a marker's context while
 retaining the original wording and revision. Search uses the reviewed
-version first, then the latest saved version for each marker, edition
-and interval. For a cut, export prefers reviewed coverage and then the
+version first, then the latest primary draft for each marker, edition
+and interval. Beam alternatives stay available for comparison. For a cut,
+export prefers reviewed coverage and then the
 tightest covering interval. If competing editions cannot be distinguished,
 supply the matching local recording or use an isolated library.
 
@@ -104,6 +122,11 @@ with string attributes `model`, `language`, `backend` and `settings`.
 Its `recognize(source)` must honor the supplied `PlaybackSource` bounds
 and return a sequence of `Caption` objects and a sequence of review flags.
 Include every decoding input that affects reuse in the settings identifier.
+To opt into extra passes, implement `variant(*, prompt, beam_size)` returning
+a separate engine with those settings. The beam size is `None` for the
+roster draft and `5` for a beam alternative. Supply an unprompted base engine
+for automatic context. For a manual hint, expose the same `prompt` string
+on the engine so the additional decode can reuse it.
 
 Use `Transcript.from_dict()` to read the versioned JSON. Transcript start
 and end are media seconds. Caption and word times are relative to that

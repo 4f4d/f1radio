@@ -10,7 +10,13 @@ after any action to select a different library.
 Run `f1radio transcript list` and copy the full transcript ID into `ID` below.
 A unique clip ID also works for viewing, editing, restoring and exporting.
 The default list shows one active version per clip, recording edition and
-interval. Reviewed text takes priority, then the most recently saved version.
+interval. Reviewed text takes priority, followed by the most recently saved
+primary draft. A second decoding pass stays available as an alternative.
+Generated second passes use the `pass=second ` settings prefix. A custom
+engine's `beam_size=5` setting alone has no effect on version priority.
+Refreshing a cached transcript updates marker context across versions of
+the same clip, fingerprint and interval without changing review priority.
+See [Compare radio drafts](quality.md) for the review queue and aliases.
 Use `f1radio transcript list --all-versions` to find superseded drafts and
 select the exact transcript ID when several versions share a clip.
 
@@ -28,8 +34,9 @@ starts 31.4 seconds into the original recording. The driver identifies the
 radio channel. Either side can be speaking.
 
 `suggest` looks for a small set of English spellings and phrases such as
-“tires” and “D R S”. Listen before accepting a suggestion. Only an edit or
-explicit correction import changes the wording. An edit retains the cue's
+“tires” and “D R S”. It also suggests “stop” for “cancel the stock” when the
+same or an adjacent cue includes “stay out”. Listen before accepting a
+suggestion. An edit retains the cue's
 times, keeps other corrections and marks the transcript as reviewed. Use
 printable text with no blank lines. The original draft stays available.
 
@@ -50,9 +57,28 @@ styling. Each cue must fit inside the transcribed interval. Exports round
 times to milliseconds and require new filenames. On import, a cue ending
 up to half a millisecond late is shortened to the exact interval end.
 
-To discard the revision and return to the original draft, run
-`f1radio transcript restore "$ID"`. Export a copy first if you need to
-keep the current corrections.
+## Recover an earlier review
+
+```sh
+f1radio transcript history "$ID"
+f1radio transcript restore "$ID" --history 1
+f1radio transcript restore "$ID"
+```
+
+Each changed review, accepted version, correction import or restore saves
+the previous state in the library's `history/` directory. History starts
+when you first change a review in 2.0. The most recent previous state is
+row 1 and the current state is excluded. List the rows again after saving.
+Restoring a row recovers its review and timings while retaining the current
+marker context. Omit `--history` to return to the original draft.
+The Python equivalents are `store.history(identifier)`,
+`store.restore(identifier, history=1)` and `store.restore(identifier)`.
+
+Transcript writers take a short operating-system lock while updating the
+library. If another writer is busy, reload the transcript after it finishes
+and retry. The empty `.transcripts.lock` file can remain between commands.
+The operating system releases the lock when the writer exits. Leave this
+file in place.
 
 ## Start with handwritten subtitles
 
@@ -76,7 +102,7 @@ f1radio transcript import backup.json --library ./copy
 f1radio transcript import backup.json --timeline race.json --pick 3 --library ./verified
 ```
 
-JSON includes the draft, any revision, the recording fingerprint, source
+JSON includes the draft, the current revision if present, the recording fingerprint, source
 interval, timing basis and model details. It omits audio and local file
 bindings. Review free text before sharing and follow the [media notice](../NOTICE).
 
@@ -89,9 +115,13 @@ transcript. To apply another reviewer's current cues, use
 `f1radio transcript import reviewed.json --id "$ID"`. The provenance and
 original draft must match exactly.
 
-Input files are limited to 8 MiB. Use `--json` on any action for scripts.
+History and personal aliases remain in the local library. To back them up,
+copy the library while no command is writing to it. Import the original
+file directly, as symbolic links are rejected. Input files are limited to 8 MiB.
+Use `--json` on any action for scripts.
 `list` prints an array of transcripts and `suggest` prints an array of
-suggestions. Other actions print one complete transcript, including both
+suggestions. `history` prints a version 2 `review_history` object with earlier
+version 1 transcripts. Other actions print one complete transcript, including both
 versions when reviewed. The `show --draft` switch changes the terminal view.
 
 ## Check a word at a known position

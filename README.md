@@ -63,6 +63,22 @@ Only the explicit setup steps above use the network. The base package can import
 
 See [offline transcription](https://github.com/4f4d/f1radio/blob/main/docs/transcription.md), [search and custom events](https://github.com/4f4d/f1radio/blob/main/docs/search.md), [corrections](https://github.com/4f4d/f1radio/blob/main/docs/review.md) and [subtitle clocks](https://github.com/4f4d/f1radio/blob/main/docs/subtitles.md). Try the [Python example](https://github.com/4f4d/f1radio/blob/main/examples/offline_transcripts.py) with fictional captions and no audio.
 
+## Search by meaning and check a call
+
+Try `save fuel` to find “lift and coast” in existing captions. The base package uses English racing terms, works offline and shows the exact quote. For less familiar wording, [add a verified local MiniLM encoder](https://github.com/4f4d/f1radio/blob/main/docs/embeddings.md). The model is optional.
+
+```sh
+f1radio search "save fuel" --semantic --limit 3
+f1radio review --uncertain
+f1radio conversations --topic pit
+```
+
+Press **t** in the terminal browser, then **F2** for ranked search, **F3** for uncertain drafts or **F4** for conversations. Use **v** to compare competing drafts and **p** to hear the selection. A car code identifies the channel. Verify the speaker, wording and timing before quoting a call.
+
+- Try [a session roster and a second pass](https://github.com/4f4d/f1radio/blob/main/docs/vocabulary.md) to check names and pit instructions. Compare versions in the [review queue](https://github.com/4f4d/f1radio/blob/main/docs/quality.md). A roster can introduce words that were never spoken.
+- [Find related calls](https://github.com/4f4d/f1radio/blob/main/docs/ranked.md) and [export a conversation](https://github.com/4f4d/f1radio/blob/main/docs/conversations.md) across cars as an ordered project, captions and an edit list.
+- Try the [offline Python example](https://github.com/4f4d/f1radio/blob/main/examples/offline_analysis.py), [measure results against your own labels](https://github.com/4f4d/f1radio/blob/main/docs/benchmark.md) or read the [1.9 upgrade guide](https://github.com/4f4d/f1radio/blob/main/docs/migration.md).
+
 ## Build a replay or edit a shortlist
 
 A replay can receive several clips at the same instant, including two from the same driver. Use a stable `clip_id` to track each recording. JSON Lines groups all the markers published together. Projects preserve your chosen order and repeated picks across sessions.

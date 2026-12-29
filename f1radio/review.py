@@ -22,10 +22,15 @@ _GLOSSARY = {
     "le claire": "Leclerc", "ver stappen": "Verstappen",
 }
 _TERMS = re.compile(r"\b(?:" + "|".join(map(re.escape, _GLOSSARY)) + r")\b", re.I)
+_STOCK = re.compile(r"\bcancel(?:\s+the)?\s+(stock)\b", re.I)
 
 
 def _suggestions(record):
     for number, cue in enumerate(record.cues, 1):
+        nearby = record.cues[max(0, number - 2):number + 1]
+        if re.search(r"\bstay\s+out\b", " ".join(c.text for c in nearby), re.I):
+            for match in _STOCK.finditer(cue.text):
+                yield dict(cue=number, text=match[1], suggestion="stop")
         for match in _TERMS.finditer(cue.text):
             term = match.group()
             suggestion = _GLOSSARY.get(term.lower())
@@ -77,6 +82,8 @@ def _pick(args):
 
 def _import(args, store):
     fmt = _format(args.file)
+    if Path(args.file).expanduser().is_symlink():
+        raise ValueError("Choose the original transcript or subtitle file without a symbolic link")
     if (args.timeline is None) != (args.pick is None):
         raise ValueError("Supply both --timeline FILE and --pick N")
     if args.language is not None and (fmt == "json" or args.timeline is None):
@@ -92,7 +99,7 @@ def _import(args, store):
             raise ValueError("Use the exact transcript ID to replace a revision")
         if record and replace(record, revision=None) != replace(original, revision=None):
             raise ValueError("Transcript provenance or original draft differs from the selected record")
-        return store.review(args.id, cues if record else _fit(cues, original.duration))
+        return store._revise(original, cues if record else _fit(cues, original.duration))
 
     if args.timeline is not None:
         entry, clip = _pick(args)
@@ -162,9 +169,22 @@ def _run(args):
         if not 1 <= args.cue <= len(cues):
             raise ValueError("Choose an existing cue starting at 1")
         cues[args.cue - 1] = replace(cues[args.cue - 1], text=args.text, words=())
-        record = store.review(record.transcript_id, cues)
+        record = store._revise(record, tuple(cues))
     elif args.action == "restore":
-        record = store.restore(record.transcript_id)
+        record = store.restore(record.transcript_id, history=args.history)
+    elif args.action == "history":
+        history = store.history(record.transcript_id)
+        if args.json:
+            print(json.dumps(dict(schema_version=2, kind="review_history",
+                                  transcript_id=record.transcript_id,
+                                  history=[item.to_dict() for item in history]), allow_nan=False))
+        elif not history:
+            print("No prior reviews.")
+        else:
+            for n, item in enumerate(history, 1):
+                state = "reviewed" if item.reviewed else "draft"
+                print(_text(f"{n:>3}  {state}  {item.text or '[no speech]'}"))
+        return
     elif args.action == "export":
         _export(args, record)
     elif args.action == "suggest":
@@ -228,7 +248,9 @@ def register_commands(subparsers):
     edit = command("edit", "Correct the text of one cue")
     edit.add_argument("--cue", required=True, type=int, help="Cue number starting at 1")
     edit.add_argument("--text", required=True, help="Replacement caption text")
-    command("restore", "Discard the revision and return to the original draft")
+    command("history", "List prior states, newest first")
+    restore = command("restore", "Return to the original draft or a previous review")
+    restore.add_argument("--history", type=int, metavar="ROW", help="Previous state starting at 1")
     export = command("export", "Write a portable transcript or clip-relative subtitles")
     export.add_argument("-o", "--output", required=True, help="New .json, .srt or .vtt file")
     export.add_argument("--draft", action="store_true", help="Export original cues to SRT or VTT")

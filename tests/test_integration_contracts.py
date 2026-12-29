@@ -12,7 +12,7 @@ from jsonschema import Draft202012Validator
 
 import f1radio as f
 from f1radio.cli import main
-from f1radio.schema import KINDS
+from f1radio.schema import V1_KINDS
 
 UTC = "2026-05-24T20:00:00Z"
 ORIGIN = datetime(2026, 5, 24, 20, tzinfo=timezone.utc)
@@ -81,7 +81,7 @@ def test_installed_offline_schemas_and_real_cli_output(capsys, sample_session):
     with pytest.raises(SystemExit):
         main(["transcribe", "draft.json", "--no-cache", "--library", "library", "--json"])
     emitted.append(json.loads(capsys.readouterr().out))
-    assert {item["kind"] for item in emitted} == set(KINDS)
+    assert {item["kind"] for item in emitted} == set(V1_KINDS)
     for item in emitted:
         validator.validate(item)
         contract = f.json_schema(item["kind"])

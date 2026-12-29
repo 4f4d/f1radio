@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "f1radio"
 dynamic = ["version"]
-description = "F1 team radio clips enriched with full race context — positions, gaps, tyres, events, overtakes"
+description = "Find F1 team radio, transcribe and search clips offline, and build captioned race replays"
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.9"
@@ -39,7 +39,8 @@ dependencies = [
 playback = ["playsound3>=1.0"]
 tui = ["textual>=8.2,<9", "playsound3>=3.2.8"]
 transcribe = ["openai-whisper>=20231117"]
-all = ["f1radio[tui,transcribe]"]
+semantic = ["onnxruntime>=1.16,<2", "tokenizers>=0.15,<1", "numpy>=1.23,<3"]
+all = ["f1radio[tui,transcribe,semantic]"]
 dev = [
     "f1radio[tui]",
     "pytest>=7.0",

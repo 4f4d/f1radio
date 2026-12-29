@@ -16,15 +16,18 @@ import stat
 import subprocess
 import sys
 import tempfile
+from copy import copy
+from dataclasses import dataclass
 from importlib import metadata
+from numbers import Real
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 from f1radio.clock import _seconds
 from f1radio.models import PlaybackSource
 
 if TYPE_CHECKING:
-    from f1radio.transcripts import Caption
+    from f1radio.transcripts import Caption, Word
 
 # Official checkpoint filenames and digests in openai-whisper 20250625.
 _SHA256 = {
@@ -183,7 +186,7 @@ def _load(name, language, data):
     return model, numpy
 
 
-def _captions(segments, duration):
+def _captions(segments, duration, *, confidence=None):
     from f1radio.transcripts import Caption, Word
 
     cues, flags, tokens = [], set(), []
@@ -219,6 +222,11 @@ def _captions(segments, duration):
             caption = Caption(start, end, text)
         if caption.words:
             previous_word = caption.words[-1].end
+            if confidence is not None:
+                for word, raw in zip(caption.words, segment["words"]):
+                    score = raw.get("probability")
+                    if isinstance(score, Real) and not isinstance(score, bool) and 0 <= score <= 1:
+                        confidence.append((word, float(score)))
         cues.append(caption)
         tokens.extend(re.findall(r"\w+", text.casefold()))
     # Catch three consecutive copies of a short phrase, even across cues.
@@ -232,6 +240,13 @@ def _captions(segments, duration):
     return tuple(sorted(cues, key=lambda cue: cue.start)), tuple(sorted(flags))
 
 
+@dataclass
+class _Runtime:
+    """Share one lazy CPU model between decoding variants."""
+
+    loaded: Optional[tuple] = None
+
+
 class WhisperEngine:
     """CPU Whisper recognizer. Construction reads package metadata only."""
 
@@ -242,21 +257,42 @@ class WhisperEngine:
             raise ValueError("Expected a lower-case Whisper language code")
         if model.endswith(".en") and language != "en":
             raise ValueError("English-only models require language en. Use tiny or base for other languages")
-        if not isinstance(prompt, str):
-            raise ValueError("Expected a text prompt")
         self.model = model
         self.language = language
         self.backend = f"openai-whisper/{_version('openai-whisper')} torch/{_version('torch')}"
+        self._path = _directory(model_dir) / f"{model}.pt"
+        self._runtime = _Runtime()
+        self._configure(prompt, None)
+
+    def _configure(self, prompt, beam_size):
+        if not isinstance(prompt, str):
+            raise ValueError("Expected a text prompt")
+        if beam_size is not None and (type(beam_size) is not int or beam_size != 5):
+            raise ValueError("Expected beam_size 5 or None")
         self._prompt = prompt.strip()
+        self._beam_size = beam_size
+        self.word_confidence: tuple[tuple[Word, float], ...] = ()
         digest = hashlib.sha256(self._prompt.encode()).hexdigest()
         self.settings = (f"v1 cpu fp32 16kHz mono temperature=0 previous_text=off words=on "
-                         f"sha256={_SHA256[model]} prompt_sha256={digest}")
-        self._path = _directory(model_dir) / f"{model}.pt"
-        self._runtime = None
+                         f"sha256={_SHA256[self.model]} prompt_sha256={digest}")
+        if beam_size:
+            self.settings += f" beam_size={beam_size}"
+
+    def variant(self, *, prompt: str, beam_size: Optional[int] = None) -> WhisperEngine:
+        """Use the same local model with a separate prompt and decoding settings."""
+        engine = copy(self)
+        engine._configure(prompt, beam_size)
+        return engine
+
+    @property
+    def prompt(self) -> str:
+        """Return the current local prompt for reuse on a second pass."""
+        return self._prompt
 
     def recognize(self, source: PlaybackSource) -> tuple[tuple[Caption, ...], tuple[str, ...]]:
         """Return segment drafts relative to the selected interval, with review flags."""
-        if self._runtime is None:
+        self.word_confidence = ()
+        if self._runtime.loaded is None:
             try:
                 data = _checkpoint(self._path, self.model)
             except FileNotFoundError as exc:
@@ -265,23 +301,26 @@ class WhisperEngine:
         raw = _decode(source)
         if raw.count(0) == len(raw):
             return (), ("digital_silence",)
-        if self._runtime is None:
-            self._runtime = _load(self.model, self.language, data)
+        if self._runtime.loaded is None:
+            self._runtime.loaded = _load(self.model, self.language, data)
             del data
-        model, numpy = self._runtime
+        model, numpy = self._runtime.loaded
         pcm = numpy.frombuffer(raw, dtype="<i2").astype(numpy.float32) / 32768
         try:
             result = model.transcribe(
                 pcm, task="transcribe", language=self.language, initial_prompt=self._prompt or None,
                 fp16=False, condition_on_previous_text=False, temperature=0.0, verbose=None,
-                word_timestamps=True,
+                word_timestamps=True, **({"beam_size": self._beam_size} if self._beam_size else {}),
             )
         except (RuntimeError, ValueError) as exc:
             raise ValueError("Whisper could not transcribe the selected interval") from exc
         duration = len(pcm) / _RATE
         if source.end is not None:
             duration = min(duration, source.end - source.start)
-        return _captions(result["segments"], duration)
+        confidence = []
+        captions = _captions(result["segments"], duration, confidence=confidence)
+        self.word_confidence = tuple(confidence)
+        return captions
 
 
 def _storage(directory):

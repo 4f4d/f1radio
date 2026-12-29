@@ -76,8 +76,10 @@ class Dialog(ModalScreen):
                     "Add appends marked timed clips in log order across filters, or the current clip ",
                     "if none are marked. Repeats are allowed. Switch sessions to keep adding. ",
                     "In the project, use o to open or s to save a new file.\n\n",
-                    "Speech searches local transcripts across sessions. Use r for reviewed hits only, ",
-                    "e to review captions and i to adjust the preview and pick.\n\n",
+                    "Speech searches local transcripts across sessions. F2 switches between literal ",
+                    "and semantic search. F3 opens uncertain drafts and F4 groups calls across cars. ",
+                    "Use s for similar calls, r for reviewed hits only, e to edit captions and ",
+                    "i to adjust the preview and pick.\n\n",
                     "Local and Segment use your files. Indexed means listed by a provider. ",
                     "A reference or marker alone has no audio.",
                 ))

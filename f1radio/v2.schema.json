@@ -1,0 +1,505 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "f1radio interchange version 2",
+  "oneOf": [
+    {"$ref": "#/$defs/ranked_hit"},
+    {"$ref": "#/$defs/ranked_results"},
+    {"$ref": "#/$defs/index_status"},
+    {"$ref": "#/$defs/review_item"},
+    {"$ref": "#/$defs/review_queue"},
+    {"$ref": "#/$defs/aliases"},
+    {"$ref": "#/$defs/review_history"},
+    {"$ref": "#/$defs/conversation"},
+    {"$ref": "#/$defs/conversations"},
+    {"$ref": "#/$defs/duplicates"},
+    {"$ref": "#/$defs/benchmark"}
+  ],
+  "$defs": {
+    "instant": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\d[T ]\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?(?:Z|[+-]\\d\\d:[0-5]\\d)$"
+    },
+    "clip_id": {"type": "string", "pattern": "^f1r1_[0-9a-f]{64}$"},
+    "timing": {"enum": ["event", "audio", "published", "marker", "filename", "calibrated"]},
+    "segment": {
+      "type": "object",
+      "required": ["start_seconds", "end_seconds"],
+      "properties": {
+        "start_seconds": {"type": "number", "minimum": 0},
+        "end_seconds": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "word": {
+      "type": "object",
+      "required": ["start", "end", "text"],
+      "properties": {
+        "start": {"type": "number", "minimum": 0},
+        "end": {"type": "number", "exclusiveMinimum": 0},
+        "text": {"type": "string", "pattern": "\\S"}
+      },
+      "additionalProperties": false
+    },
+    "caption": {
+      "type": "object",
+      "required": ["start", "end", "text"],
+      "properties": {
+        "start": {"type": "number", "minimum": 0},
+        "end": {"type": "number", "exclusiveMinimum": 0},
+        "text": {"type": "string", "pattern": "\\S"},
+        "words": {"type": "array", "items": {"$ref": "#/$defs/word"}, "minItems": 1}
+      },
+      "additionalProperties": false
+    },
+    "transcript_entry": {
+      "type": "object",
+      "required": [
+        "clip_id",
+        "year",
+        "race",
+        "session_type",
+        "session_key",
+        "archive_key",
+        "driver",
+        "driver_number",
+        "date",
+        "timing_basis",
+        "note",
+        "tags",
+        "favourite",
+        "segment",
+        "trim",
+        "sha256",
+        "duration_seconds"
+      ],
+      "properties": {
+        "clip_id": {"$ref": "#/$defs/clip_id"},
+        "year": {"type": "integer"},
+        "race": {"type": "string", "pattern": "\\S"},
+        "session_type": {"type": "string", "pattern": "\\S"},
+        "session_key": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
+        "archive_key": {
+          "anyOf": [{"type": "string", "maxLength": 200, "pattern": "^[0-9]{4}(?:-[a-z0-9]+){2,}$"}, {"type": "null"}]
+        },
+        "driver": {"type": "string", "pattern": "\\S"},
+        "driver_number": {"type": "integer", "minimum": 0},
+        "date": {"$ref": "#/$defs/instant"},
+        "timing_basis": {"$ref": "#/$defs/timing"},
+        "note": {"const": ""},
+        "tags": {"const": []},
+        "favourite": {"const": false},
+        "segment": {"anyOf": [{"$ref": "#/$defs/segment"}, {"type": "null"}]},
+        "trim": {"type": "null"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "duration_seconds": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "transcript": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "kind",
+        "transcript_id",
+        "entry",
+        "start",
+        "end",
+        "model",
+        "language",
+        "backend",
+        "settings",
+        "flags",
+        "lap",
+        "team",
+        "draft",
+        "reviewed",
+        "revision"
+      ],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 1},
+        "kind": {"const": "transcript"},
+        "transcript_id": {"type": "string", "pattern": "^f1t1_[0-9a-f]{64}$"},
+        "entry": {"$ref": "#/$defs/transcript_entry"},
+        "start": {"type": "number", "minimum": 0},
+        "end": {"type": "number", "exclusiveMinimum": 0},
+        "model": {"type": "string", "pattern": "\\S"},
+        "language": {"type": "string", "pattern": "\\S"},
+        "backend": {"type": "string", "pattern": "\\S"},
+        "settings": {"type": "string"},
+        "flags": {"type": "array", "items": {"type": "string", "pattern": "\\S"}},
+        "lap": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "team": {"type": "string"},
+        "draft": {"type": "array", "items": {"$ref": "#/$defs/caption"}},
+        "reviewed": {"type": "boolean"},
+        "revision": {"anyOf": [{"type": "array", "items": {"$ref": "#/$defs/caption"}}, {"type": "null"}]}
+      },
+      "additionalProperties": false,
+      "if": {"properties": {"reviewed": {"const": true}}},
+      "then": {"properties": {"revision": {"type": "array", "items": {"$ref": "#/$defs/caption"}}}},
+      "else": {"properties": {"revision": {"type": "null"}}}
+    },
+    "ranked_hit": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "kind",
+        "transcript_id",
+        "clip_id",
+        "year",
+        "race",
+        "session_type",
+        "driver",
+        "driver_number",
+        "lap",
+        "team",
+        "reviewed",
+        "model",
+        "language",
+        "marker_utc",
+        "timing_basis",
+        "source_start",
+        "source_end",
+        "start",
+        "end",
+        "text",
+        "event_id",
+        "event_utc",
+        "offset_seconds",
+        "score",
+        "concepts",
+        "reasons",
+        "highlights",
+        "backend"
+      ],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 2},
+        "kind": {"const": "ranked_hit"},
+        "transcript_id": {"type": "string", "pattern": "^f1t1_[0-9a-f]{64}$"},
+        "clip_id": {"$ref": "#/$defs/clip_id"},
+        "year": {"type": "integer"},
+        "race": {"type": "string", "pattern": "\\S"},
+        "session_type": {"type": "string", "pattern": "\\S"},
+        "driver": {"type": "string", "pattern": "\\S"},
+        "driver_number": {"type": "integer", "minimum": 0},
+        "lap": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "team": {"type": "string"},
+        "reviewed": {"type": "boolean"},
+        "model": {"type": "string", "pattern": "\\S"},
+        "language": {"type": "string", "pattern": "\\S"},
+        "marker_utc": {"$ref": "#/$defs/instant"},
+        "timing_basis": {"$ref": "#/$defs/timing"},
+        "source_start": {"type": "number", "minimum": 0},
+        "source_end": {"type": "number", "exclusiveMinimum": 0},
+        "start": {"type": "number", "minimum": 0},
+        "end": {"type": "number", "exclusiveMinimum": 0},
+        "text": {"type": "string", "pattern": "\\S"},
+        "event_id": {"anyOf": [{"type": "string", "pattern": "\\S"}, {"type": "null"}]},
+        "event_utc": {"anyOf": [{"$ref": "#/$defs/instant"}, {"type": "null"}]},
+        "offset_seconds": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+        "score": {"type": "number"},
+        "concepts": {"type": "array", "items": {"type": "string", "pattern": "\\S"}},
+        "reasons": {"type": "array", "items": {"type": "string", "pattern": "\\S"}},
+        "highlights": {"type": "array", "items": {"type": "string", "pattern": "\\S"}},
+        "backend": {"enum": ["rules", "hybrid"]}
+      },
+      "additionalProperties": false
+    },
+    "ranked_results": {
+      "type": "object",
+      "required": ["schema_version", "kind", "backend", "hits"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 2},
+        "kind": {"const": "ranked_results"},
+        "backend": {"enum": ["rules", "hybrid"]},
+        "hits": {"type": "array", "items": {"$ref": "#/$defs/ranked_hit"}}
+      },
+      "additionalProperties": false
+    },
+    "index_status": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "kind",
+        "action",
+        "state",
+        "backend",
+        "dimension",
+        "transcripts",
+        "windows",
+        "updated",
+        "removed",
+        "bytes"
+      ],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 2},
+        "kind": {"const": "index_status"},
+        "action": {"enum": ["update", "rebuild", "status"]},
+        "state": {"enum": ["missing", "current", "stale"]},
+        "backend": {"enum": ["rules", "hybrid"]},
+        "dimension": {"type": "integer", "minimum": 0},
+        "transcripts": {"type": "integer", "minimum": 0},
+        "windows": {"type": "integer", "minimum": 0},
+        "updated": {"type": "integer", "minimum": 0},
+        "removed": {"type": "integer", "minimum": 0},
+        "bytes": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "review_item": {
+      "type": "object",
+      "required": ["schema_version", "kind", "transcript", "alternatives", "reasons", "start", "end", "focus"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 2},
+        "kind": {"const": "review_item"},
+        "transcript": {"$ref": "#/$defs/transcript"},
+        "alternatives": {"type": "array", "items": {"$ref": "#/$defs/transcript"}},
+        "reasons": {"type": "array", "items": {"type": "string", "pattern": "\\S"}},
+        "start": {"type": "number", "minimum": 0},
+        "end": {"type": "number", "exclusiveMinimum": 0},
+        "focus": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "review_queue": {
+      "type": "object",
+      "required": ["schema_version", "kind", "items"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 2},
+        "kind": {"const": "review_queue"},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/review_item"}}
+      },
+      "additionalProperties": false
+    },
+    "aliases": {
+      "type": "object",
+      "required": ["schema_version", "kind", "aliases"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 2},
+        "kind": {"const": "aliases"},
+        "aliases": {"type": "object", "additionalProperties": {"type": "string", "pattern": "\\S"}}
+      },
+      "additionalProperties": false
+    },
+    "review_history": {
+      "type": "object",
+      "required": ["schema_version", "kind", "transcript_id", "history"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 2},
+        "kind": {"const": "review_history"},
+        "transcript_id": {"type": "string", "pattern": "^f1t1_[0-9a-f]{64}$"},
+        "history": {"type": "array", "items": {"$ref": "#/$defs/transcript"}}
+      },
+      "additionalProperties": false
+    },
+    "call_context": {
+      "type": "object",
+      "required": [
+        "gap_to_leader",
+        "interval_ahead",
+        "compound",
+        "last_lap_time",
+        "best_lap_time",
+        "position",
+        "stint_number",
+        "tyre_age",
+        "lap_number",
+        "events",
+        "overtakes",
+        "pit_stops"
+      ],
+      "properties": {
+        "gap_to_leader": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "interval_ahead": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "compound": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "last_lap_time": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "best_lap_time": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "position": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+        "stint_number": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+        "tyre_age": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+        "lap_number": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+        "events": {"type": "array", "items": {"type": "string"}},
+        "overtakes": {"type": "array", "items": {"type": "string"}},
+        "pit_stops": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
+    "call": {
+      "type": "object",
+      "required": [
+        "transcript_id",
+        "clip_id",
+        "year",
+        "race",
+        "session_type",
+        "driver",
+        "driver_number",
+        "lap",
+        "team",
+        "reviewed",
+        "marker_utc",
+        "timing_basis",
+        "source_start",
+        "source_end",
+        "text",
+        "concepts",
+        "events",
+        "context"
+      ],
+      "properties": {
+        "transcript_id": {"type": "string", "pattern": "^f1t1_[0-9a-f]{64}$"},
+        "clip_id": {"$ref": "#/$defs/clip_id"},
+        "year": {"type": "integer"},
+        "race": {"type": "string", "pattern": "\\S"},
+        "session_type": {"type": "string", "pattern": "\\S"},
+        "driver": {"type": "string", "pattern": "\\S"},
+        "driver_number": {"type": "integer", "minimum": 0},
+        "lap": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "team": {"type": "string"},
+        "reviewed": {"type": "boolean"},
+        "marker_utc": {"$ref": "#/$defs/instant"},
+        "timing_basis": {"$ref": "#/$defs/timing"},
+        "source_start": {"type": "number", "minimum": 0},
+        "source_end": {"type": "number", "exclusiveMinimum": 0},
+        "text": {"type": "string"},
+        "concepts": {"type": "array", "items": {"type": "string", "pattern": "\\S"}},
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["event_id", "event_utc", "offset_seconds"],
+            "properties": {
+              "event_id": {"type": "string", "pattern": "\\S"},
+              "event_utc": {"$ref": "#/$defs/instant"},
+              "offset_seconds": {"type": "number"}
+            },
+            "additionalProperties": false
+          }
+        },
+        "context": {"anyOf": [{"$ref": "#/$defs/call_context"}, {"type": "null"}]}
+      },
+      "additionalProperties": false
+    },
+    "conversation": {
+      "type": "object",
+      "required": ["schema_version", "kind", "marker_utc", "timing_basis", "concepts", "calls"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 2},
+        "kind": {"const": "conversation"},
+        "marker_utc": {"$ref": "#/$defs/instant"},
+        "timing_basis": {"$ref": "#/$defs/timing"},
+        "concepts": {"type": "array", "items": {"type": "string", "pattern": "\\S"}},
+        "calls": {"type": "array", "items": {"$ref": "#/$defs/call"}, "minItems": 1}
+      },
+      "additionalProperties": false
+    },
+    "conversations": {
+      "type": "object",
+      "required": ["schema_version", "kind", "conversations"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 2},
+        "kind": {"const": "conversations"},
+        "conversations": {"type": "array", "items": {"$ref": "#/$defs/conversation"}}
+      },
+      "additionalProperties": false
+    },
+    "duplicate_group": {
+      "type": "object",
+      "required": ["sha256", "source_start", "source_end", "clip_ids", "transcript_ids"],
+      "properties": {
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "source_start": {"type": "number", "minimum": 0},
+        "source_end": {"type": "number", "exclusiveMinimum": 0},
+        "clip_ids": {"type": "array", "items": {"$ref": "#/$defs/clip_id"}, "minItems": 2},
+        "transcript_ids": {"type": "array", "items": {"type": "string", "pattern": "^f1t1_[0-9a-f]{64}$"}, "minItems": 2}
+      },
+      "additionalProperties": false
+    },
+    "duplicates": {
+      "type": "object",
+      "required": ["schema_version", "kind", "groups"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 2},
+        "kind": {"const": "duplicates"},
+        "groups": {"type": "array", "items": {"$ref": "#/$defs/duplicate_group"}}
+      },
+      "additionalProperties": false
+    },
+    "metric": {
+      "type": "object",
+      "required": ["correct", "expected", "insertions", "precision", "recall"],
+      "properties": {
+        "correct": {"type": "integer", "minimum": 0},
+        "expected": {"type": "integer", "minimum": 0},
+        "insertions": {"type": "integer", "minimum": 0},
+        "precision": {"anyOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "null"}]},
+        "recall": {"anyOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "null"}]}
+      },
+      "additionalProperties": false
+    },
+    "benchmark": {
+      "type": "object",
+      "required": ["schema_version", "kind", "backend", "elapsed_seconds", "storage_bytes", "speech", "retrieval"],
+      "properties": {
+        "schema_version": {"type": "integer", "const": 2},
+        "kind": {"const": "benchmark"},
+        "backend": {"enum": ["rules", "hybrid"]},
+        "elapsed_seconds": {"type": "number", "minimum": 0},
+        "storage_bytes": {"type": "integer", "minimum": 0},
+        "speech": {
+          "type": "object",
+          "required": ["samples", "exact", "edit_words", "reference_words", "names", "numbers", "phrases", "commands"],
+          "properties": {
+            "samples": {"type": "integer", "minimum": 0},
+            "exact": {"type": "integer", "minimum": 0},
+            "edit_words": {"type": "integer", "minimum": 0},
+            "reference_words": {"type": "integer", "minimum": 0},
+            "names": {"$ref": "#/$defs/metric"},
+            "numbers": {"$ref": "#/$defs/metric"},
+            "phrases": {
+              "type": "object",
+              "required": ["correct", "expected"],
+              "properties": {"correct": {"type": "integer", "minimum": 0}, "expected": {"type": "integer", "minimum": 0}},
+              "additionalProperties": false
+            },
+            "commands": {
+              "type": "object",
+              "required": ["correct", "expected", "reversed"],
+              "properties": {
+                "correct": {"type": "integer", "minimum": 0},
+                "expected": {"type": "integer", "minimum": 0},
+                "reversed": {"type": "integer", "minimum": 0}
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "retrieval": {
+          "type": "object",
+          "required": [
+            "answerable",
+            "top_1",
+            "top_3",
+            "recall_at_3",
+            "no_answer",
+            "false_positives",
+            "false_positive_rate",
+            "reversed_top_1"
+          ],
+          "properties": {
+            "answerable": {"type": "integer", "minimum": 0},
+            "top_1": {"type": "integer", "minimum": 0},
+            "top_3": {"type": "integer", "minimum": 0},
+            "recall_at_3": {"anyOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "null"}]},
+            "no_answer": {"type": "integer", "minimum": 0},
+            "false_positives": {"type": "integer", "minimum": 0},
+            "false_positive_rate": {"anyOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "null"}]},
+            "reversed_top_1": {"type": "integer", "minimum": 0}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

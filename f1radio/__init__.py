@@ -37,6 +37,13 @@ from f1radio.queries import EventMatch
 from f1radio.availability import availability
 from f1radio.projects import Project, ProjectEntry, Resolution
 from f1radio.schema import json_schema
+from f1radio.embeddings import Embedder, MiniLM
+from f1radio.benchmark import run_benchmark
+from f1radio.conversations import Conversation, radio_conversations, duplicate_recordings
+from f1radio.index import sync_index
+from f1radio.quality import ReviewItem, aliases, remove_alias, review_queue, risks, set_alias
+from f1radio.strategy import concepts
+from f1radio.ranked import RankedHit, ranked_search, similar
 from f1radio.transcripts import Caption, Transcript, TranscriptStore, Word
 from f1radio.transcription import TranscriptionResult, iter_transcribe, transcribe
 from f1radio.search import SearchHit, search_transcripts
@@ -61,6 +68,23 @@ __all__ = [
     "ProjectEntry",
     "Resolution",
     "json_schema",
+    "Embedder",
+    "MiniLM",
+    "run_benchmark",
+    "Conversation",
+    "radio_conversations",
+    "duplicate_recordings",
+    "sync_index",
+    "ReviewItem",
+    "aliases",
+    "remove_alias",
+    "review_queue",
+    "risks",
+    "set_alias",
+    "concepts",
+    "RankedHit",
+    "ranked_search",
+    "similar",
     "Caption",
     "Word",
     "Transcript",

@@ -48,6 +48,11 @@ def check(expected):
             raise SystemExit("Equal-time markers lost their identities")
         if json.loads(cli("schema", "radio_batch")) != f1radio.json_schema("radio_batch"):
             raise SystemExit("Installed JSON schema mismatch")
+        if json.loads(cli("schema", "--wire-version", "2")) != f1radio.json_schema(version=2):
+            raise SystemExit("Installed ranked schema mismatch")
+        ranked = json.loads(cli("search", "box", "--semantic", "--offline", "--library", folder, "--json"))
+        if ranked["kind"] != "ranked_results" or ranked["hits"] or ranked["schema_version"] != 2:
+            raise SystemExit("Empty local ranked search returned unexpected results")
     print(f"Passed installed package, CLI, schema and timeline checks for {expected}")
 
 

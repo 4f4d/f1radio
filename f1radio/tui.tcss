@@ -81,12 +81,14 @@ SelectCurrent { padding: 1; }
 
 #speech-title, #review-title { height: 1; padding: 0 2; background: $radio-panel; text-overflow: ellipsis; }
 #speech-filters { height: 3; margin: 0 1; }
+SpeechScreen.short #speech-filters, SpeechScreen.short Input { height: 1; padding: 0 1; }
 #phrase { width: 1fr; }
 #speech-driver { width: 12; margin-left: 1; }
 #hits { height: 1fr; margin: 0 1; }
-#speech-detail { max-height: 5; padding: 0 2; background: $radio-panel; }
+#speech-detail { max-height: 7; padding: 0 2; background: $radio-panel; }
 #speech-status, #review-status { padding: 0 2; max-height: 2; }
 #speech-keys, #review-keys { padding: 0 2; background: $radio-rail; }
+#speech-keys { padding: 0 1; }
 #captions { height: 1fr; padding: 1 2; }
 #captions TextArea { height: 3; border: none; padding: 0 1; margin-bottom: 1; background: $radio-rail; }
 #captions TextArea:focus { border-left: wide $radio-accent; }
