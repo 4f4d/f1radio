@@ -19,8 +19,8 @@
   <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
   <script src="theme.js?v=1"></script>
   <link rel="stylesheet" href="assets/font.css?v=public-sans">
-  <link rel="stylesheet" href="style.css?v=film-1">
-  <script src="main.js?v=film-1" defer></script>
+  <link rel="stylesheet" href="style.css?v=film-2">
+  <script src="main.js?v=film-2" defer></script>
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -37,8 +37,6 @@
   <div class="shell mast">
     <a class="home" href="./" rel="home" aria-label="f1radio home"><svg aria-hidden="true"><use href="#bars"/></svg>f1radio</a>
     <nav aria-label="Main">
-      <a href="#demo">Search demo</a>
-      <a href="#races">Australian GP</a>
       <a href="#start">Install</a>
       <a href="https://pypi.org/project/f1radio/">PyPI</a>
       <a href="https://github.com/4f4d/f1radio">GitHub<svg aria-hidden="true"><use href="#out"/></svg></a>
@@ -58,27 +56,65 @@
 <span>f1radio demo</span></code><button type="button" data-copy aria-label="Copy install and demo commands" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
       <div class="next"><a href="#start">Install options</a><a href="#python">Python example</a></div>
     </div>
-    <a href="films.html#pit-wall" class="play-film" aria-label="Watch Pit Wall, a 50-second walkthrough">
-      <span class="film-bar">
-        <svg class="play-symbol" aria-hidden="true" viewBox="0 0 56 56"><circle cx="28" cy="28" r="28"/><path d="M23 18 39 28 23 38Z"/></svg>
-        <span>Watch Pit Wall</span>
-        <img src="films/pit-wall-wave.svg" alt="" height="34" width="220">
-        <span class="runtime">0:50</span>
-      </span>
-    </a>
+    <div class="cinema">
+      <div class="screen">
+        <a href="films.html#pit-wall" class="play-film" aria-label="Play Pit Wall, a 50-second walkthrough">
+          <span class="film-bar">
+            <svg class="play-symbol" aria-hidden="true" viewBox="0 0 56 56"><circle cx="28" cy="28" r="28"/><path d="M23 18 39 28 23 38Z"/></svg>
+            <span>Play Pit Wall</span>
+            <img src="films/pit-wall-wave.svg" alt="" height="34" width="220">
+            <span class="runtime">0:50</span>
+          </span>
+        </a>
+        <div class="player" hidden>
+          <div class="film-head">
+            <span>Fictional calls · Synthetic voices</span>
+            <a href="films.html#pit-wall">Transcript</a>
+            <button type="button" aria-label="Close video">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2"/></svg>
+            </button>
+          </div>
+          <video controls playsinline preload="none" tabindex="0" width="1280" height="720" aria-label="Pit Wall">
+            <source src="films/pit-wall.mp4" type="video/mp4">
+            <track src="films/pit-wall.en.vtt" kind="captions" srclang="en" label="English">
+          </video>
+        </div>
+      </div>
+      <div class="chapters" role="group" aria-label="Jump to a chapter in Pit Wall" hidden>
+        <button type="button" data-start="9.18" aria-label="Search, play from 9 seconds">
+          <img src="films/search.webp" width="400" height="224" alt="">
+          <span>Search <time datetime="PT9S">0:09</time></span>
+        </button>
+        <button type="button" data-start="26.45" aria-label="Export, play from 26 seconds">
+          <img src="films/export.webp" width="400" height="224" alt="">
+          <span>Export <time datetime="PT26S">0:26</time></span>
+        </button>
+        <button type="button" data-start="34.25" aria-label="Replay, play from 34 seconds">
+          <img src="films/replay.webp" width="400" height="224" alt="">
+          <span>Replay <time datetime="PT34S">0:34</time></span>
+        </button>
+      </div>
+    </div>
   </section>
 </header>
 <main>
 <section class="shell sample-row" id="demo" aria-labelledby="demo-title">
   <div class="sample-text">
     <h2 id="demo-title">Try a radio search</h2>
-    <p>Does “lift and coast” count as “save fuel”? Compare literal and ranked search on five fictional calls.</p>
+    <p>Search five fictional calls. Literal matches your exact words. Ranked also looks for related racing terms.</p>
     <a href="#save">Run it offline <svg aria-hidden="true"><use href="#out"/></svg></a>
   </div>
   <div class="sample">
     <div class="filters" hidden>
-      <label for="query">Query <select id="query"><option>save fuel</option><option>box</option><option>come in</option><option>rain</option></select></label>
-      <fieldset><legend class="sr">Search mode</legend>
+      <fieldset class="queries">
+        <legend class="sr">Search phrase</legend>
+        <label><input type="radio" name="query" value="save fuel" checked><span>save fuel</span></label>
+        <label><input type="radio" name="query" value="box"><span>box</span></label>
+        <label><input type="radio" name="query" value="come in"><span>come in</span></label>
+        <label><input type="radio" name="query" value="rain"><span>rain</span></label>
+      </fieldset>
+      <fieldset class="modes">
+        <legend class="sr">Search mode</legend>
         <label><input type="radio" name="mode" value="literal"><span>Literal</span></label>
         <label><input type="radio" name="mode" value="ranked" checked><span>Ranked</span></label>
       </fieldset>
@@ -257,20 +293,6 @@ for hit in sorted(hits, key=lambda hit: hit.marker_utc):
   </div>
 </div>
 </main>
-<dialog id="walkthrough" aria-labelledby="film-title">
-  <div class="film-head">
-    <h2 id="film-title">Pit Wall</h2>
-    <form method="dialog"><button aria-label="Close video" autofocus>
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2"/></svg>
-    </button></form>
-  </div>
-  <video controls playsinline preload="none" width="1280" height="720" aria-label="Pit Wall">
-    <source src="films/pit-wall.mp4" type="video/mp4">
-    <track src="films/pit-wall.en.vtt" kind="captions" srclang="en" label="English">
-    <a href="films/pit-wall.mp4">Watch Pit Wall as an MP4</a>
-  </video>
-  <p>Fictional race and synthetic radio. <a href="films.html#pit-wall">Transcript and credits</a></p>
-</dialog>
 <footer class="shell">
   <a href="./" class="home" aria-label="Back to top"><svg aria-hidden="true"><use href="#bars"/></svg>f1radio</a>
   <p>Unofficial and open source. <a href="https://github.com/4f4d/f1radio/blob/main/LICENSE">Apache 2.0</a> covers the code.

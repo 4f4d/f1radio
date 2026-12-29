@@ -134,7 +134,7 @@ for (const element of document.querySelectorAll(".cmd code")) {
 }
 
 function showResults() {
-  const query = document.querySelector("#query").value;
+  const query = document.querySelector('[name="query"]:checked').value;
   const mode = document.querySelector('[name="mode"]:checked').value;
   const [rows, reason] = searches[query][mode];
   formatCommand(document.querySelector("#command"),
@@ -195,23 +195,55 @@ document.addEventListener("scroll", trackPage, {passive: true});
 window.addEventListener("resize", trackPage);
 trackPage();
 
-// The link also opens the standalone player when dialogs or JavaScript are unavailable.
-const watch = document.querySelector(".play-film");
-const walkthrough = document.querySelector("#walkthrough");
-if (typeof walkthrough.showModal === "function") {
-  const movie = walkthrough.querySelector("video");
-  watch.setAttribute("aria-haspopup", "dialog");
-  watch.addEventListener("click", event => {
-    if (event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    event.preventDefault();
-    setPlayback(false);
-    walkthrough.showModal();
-    movie.play().catch(() => {
-      // Native controls remain available if the browser requires another gesture.
-    });
-  });
-  walkthrough.addEventListener("close", () => movie.pause());
-  walkthrough.addEventListener("click", event => {
-    if (event.target === walkthrough) walkthrough.close();
-  });
+// Without JavaScript the poster links to the standalone film and transcript.
+const cinema = document.querySelector(".cinema");
+const preview = cinema.querySelector(".play-film");
+const player = cinema.querySelector(".player");
+const film = player.querySelector("video");
+const chapters = cinema.querySelector(".chapters");
+const cues = [...chapters.querySelectorAll("button")];
+let currentChapter;
+
+function updateChapter() {
+  const time = player.hidden || film.ended ? -1 : film.currentTime;
+  const active = cues.findLast(cue => Number(cue.dataset.start) <= time);
+  if (active === currentChapter) return;
+  currentChapter?.removeAttribute("aria-current");
+  active?.setAttribute("aria-current", "true");
+  currentChapter = active;
 }
+
+function playFilm(start) {
+  setPlayback(false);
+  preview.hidden = true;
+  player.hidden = false;
+  film.currentTime = start;
+  film.play().catch(() => {
+    // Keep the native controls available if playback needs another gesture.
+  });
+  film.focus({preventScroll: true});
+  film.scrollIntoView({block: "nearest"});
+}
+
+function hideFilm() {
+  film.pause();
+  player.hidden = true;
+  updateChapter();
+  preview.hidden = false;
+  preview.focus({preventScroll: true});
+}
+
+preview.addEventListener("click", event => {
+  if (event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  event.preventDefault();
+  playFilm(0);
+});
+for (const cue of cues) {
+  cue.addEventListener("click", () => playFilm(Number(cue.dataset.start)));
+}
+chapters.hidden = false;
+film.addEventListener("timeupdate", updateChapter);
+player.querySelector("button").addEventListener("click", hideFilm);
+cinema.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !player.hidden && !document.fullscreenElement) hideFilm();
+});
