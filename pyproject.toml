@@ -62,10 +62,50 @@ Documentation = "https://github.com/4f4d/f1radio/blob/main/docs/usage.md"
 path = "f1radio/_version.py"
 
 [tool.hatch.build]
-exclude = ["/site", "/plans", "/dist", "**/.cache", "**/__pycache__", "*.mp3"]
+exclude = ["/plans", "/dist", "**/.cache", "**/__pycache__", "*.mp3"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["f1radio"]
+
+# The local player uses the same reviewed files as GitHub Pages.
+# Do not bundle the demo media, films, user caches or the offline-site worker.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/f1radio", "/tests", "/examples", "/tools", "/docs",
+    "/README.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/NOTICE", "/LICENSE",
+    "/site/studio.html",
+    "/site/studio.js",
+    "/site/studio.css",
+    "/site/replay.html",
+    "/site/replay.js",
+    "/site/replay.css",
+    "/site/theme.js",
+    "/site/app.css",
+    "/site/app.js",
+    "/site/style.css",
+    "/site/session.js",
+    "/site/assets/mark.svg",
+    "/site/assets/font.css",
+    "/site/assets/OFL.txt",
+    "/site/data/coverage.json",
+]
+
+[tool.hatch.build.targets.wheel.force-include]
+"site/studio.html" = "f1radio/web/studio.html"
+"site/studio.js" = "f1radio/web/studio.js"
+"site/studio.css" = "f1radio/web/studio.css"
+"site/replay.html" = "f1radio/web/replay.html"
+"site/replay.js" = "f1radio/web/replay.js"
+"site/replay.css" = "f1radio/web/replay.css"
+"site/theme.js" = "f1radio/web/theme.js"
+"site/app.css" = "f1radio/web/app.css"
+"site/app.js" = "f1radio/web/app.js"
+"site/style.css" = "f1radio/web/style.css"
+"site/session.js" = "f1radio/web/session.js"
+"site/assets/mark.svg" = "f1radio/web/assets/mark.svg"
+"site/assets/font.css" = "f1radio/web/assets/font.css"
+"site/assets/OFL.txt" = "f1radio/web/assets/OFL.txt"
+"site/data/coverage.json" = "f1radio/web/data/coverage.json"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

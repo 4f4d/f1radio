@@ -32,6 +32,21 @@ After installation this runs offline, with no audio, account or model files. The
 
 [![Ranked search in the f1radio terminal showing both fuel-saving calls.](https://raw.githubusercontent.com/4f4d/f1radio/main/site/assets/terminal.png)](https://4f4d.github.io/f1radio/#demo)
 
+### Open Radio Studio
+
+Run `f1radio studio` to work with files on your computer. Open a timeline with
+`f1radio studio --file race.json` or select MP3s in the browser. Keep the terminal
+open while you edit. Press Ctrl+C to stop the local server.
+
+For a historical race, start with a metadata lookup. Download recordings only
+when you have permission to use them.
+
+```sh
+f1radio studio --year 2025 --race Australia --driver NOR --source merged
+```
+
+[Local Studio guide](https://github.com/4f4d/f1radio/blob/main/docs/studio.md) · [Try the six-call sample](https://4f4d.github.io/f1radio/studio.html?demo=1) · [Race Replay](https://4f4d.github.io/f1radio/replay.html)
+
 ### Which install do I need?
 
 The base package includes the CLI, Python library, transcript search and subtitle export. Extras add dependencies to that same installation. You can add them later.
