@@ -10,12 +10,12 @@
   <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
   <script src="theme.js?v=220"></script>
   <link rel="stylesheet" href="assets/font.css?v=public-sans">
-  <link rel="stylesheet" href="style.css?v=220">
-  <link rel="stylesheet" href="app.css?v=220">
-  <link rel="stylesheet" href="studio.css?v=220">
+  <link rel="stylesheet" href="style.css?v=220-3">
+  <link rel="stylesheet" href="app.css?v=220-3">
+  <link rel="stylesheet" href="studio.css?v=220-3">
   <script defer src="app.js?v=220"></script>
   <script defer src="session.js?v=220"></script>
-  <script defer src="studio.js?v=220"></script>
+  <script defer src="studio.js?v=220-3"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -44,57 +44,78 @@
 </header>
 <main class="shell" id="main">
   <h1>Radio studio</h1>
-  <p class="intro">Select MP3s and an optional timeline JSON, or edit the <a href="films.html">Westhaven sample</a>. Your audio stays on this device.</p>
+  <p class="intro">Trim radio calls, edit captions and export a timeline. Your files stay on this device.</p>
   <div id="session-picker"></div>
   <p id="loading" role="status">Loading transcripts…</p>
   <noscript>Enable JavaScript for the editor or download the transcripts below.</noscript>
   <div class="workbench" hidden>
-    <section aria-labelledby="library-heading">
+    <nav class="workbench-nav" aria-label="Studio sections">
+      <a href="#library">Find calls</a><a href="#cut">Edit cut</a><a href="#project">Save &amp; export</a>
+    </nav>
+    <section id="library" aria-labelledby="library-heading">
       <div class="studio-line">
-        <h2 id="library-heading">Search calls</h2>
+        <h2 id="library-heading">Call library</h2>
         <button id="share" type="button">Copy search link</button>
       </div>
-      <div class="studio-tools studio-session-bar"><button type="button" id="add-selected" class="secondary" disabled>Add selected</button><button type="button" id="clear-selected" class="secondary">Clear selection</button></div>
       <label class="sr" for="query">Search for a word or phrase</label>
       <input id="query" type="search" placeholder="Search words or phrases" autocomplete="off" maxlength="120">
       <div class="studio-tools" id="examples">
         <button>back straight</button><button>rain</button><button>box</button><button data-all>Show all</button>
       </div>
-      <div class="studio-line studio-meta"><span id="count" role="status"></span><span id="session-meta"></span></div>
+      <div class="studio-line studio-session-bar">
+        <span id="count" role="status"></span>
+        <span class="studio-meta" id="session-meta"></span>
+        <button type="button" id="clear-selected" hidden>Clear</button>
+        <button type="button" id="add-selected" hidden>Add selected</button>
+      </div>
       <ol id="studio-results"></ol>
       <p id="no-results" hidden>No calls contain that phrase. Try another search or show all calls.</p>
-      <a href="#cut" class="jump-cut">Go to cut ↓</a>
+      <a href="#cut" class="jump-cut">Edit cut ↓</a>
     </section>
     <section id="cut" aria-labelledby="cut-heading">
       <div class="studio-line">
         <h2 id="cut-heading">Your cut</h2>
-        <button id="reset">Restore film cut</button>
+        <div class="studio-tools history">
+          <button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button>
+        </div>
       </div>
       <div class="monitor">
-        <div class="studio-line"><span>Audio preview</span><span id="duration"></span></div>
+        <div class="studio-line">
+          <span id="now-playing">Preview</span>
+          <span class="clock"><span id="position"></span> / <span id="duration"></span></span>
+        </div>
         <p id="caption"></p>
-        <div id="segments" aria-hidden="true"></div>
         <div class="playback">
           <button id="studio-play">Play</button>
-          <input id="scrub" aria-label="Preview position in seconds" type="range" min="0" step="0.01" value="0">
-          <span id="position"></span>
-        <label class="speed">Speed <span class="select-field"><select id="speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></label>
+          <input id="scrub" class="media-range" aria-label="Preview position in seconds" type="range" min="0" step="0.01" value="0">
+          <label class="speed"><span class="sr">Speed</span> <span class="select-field"><select id="speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></label>
         </div>
       </div>
       <p role="alert" id="audio-error"></p>
-      <p class="studio-meta">Drag the waveform handles or enter trim points in seconds. Edit the text to change the caption.</p>
+      <p class="studio-meta" id="trim-help">Drag the grips to trim. Tap inside the selection to play from there.</p>
+      <p id="empty" hidden>Add a call from the <a href="#library">library</a> to start a cut.</p>
       <ol id="sequence"></ol>
-      <div class="studio-tools project-tools"><button id="undo" class="secondary" disabled>Undo</button><button id="redo" class="secondary" disabled>Redo</button><button id="save-project" class="secondary">Save project</button><label class="secondary project-open">Open project<input type="file" id="open-project-file" accept="application/json,.json"></label></div>
-      <p id="empty" hidden>Add a call from the search results to start a cut.</p>
+      <div id="project">
+        <div class="studio-line">
+          <h3>Project</h3>
+          <button id="reset">Restore sample cut</button>
+        </div>
+        <div class="studio-tools project-tools">
+          <button id="save-project" class="secondary">Save project</button>
+          <label class="secondary project-open">Open project<input type="file" id="open-project-file" accept="application/json,.json"></label>
+        </div>
+        <p class="studio-meta">Projects save trims and captions. Reopen them with the same audio files.</p>
+      </div>
       <p class="sr" role="status" id="notice"></p>
       <div id="downloads">
-        <h3>Download your cut</h3>
+        <h3>Export your cut</h3>
+        <p class="studio-meta" id="caption-hint" hidden>Include captioned audio in the cut to enable SRT and WebVTT.</p>
         <div class="studio-tools">Captions <button class="secondary" data-format="srt">SRT</button><button class="secondary" data-format="vtt">WebVTT</button></div>
         <div class="studio-tools">Edit list <button class="secondary" data-format="csv">CSV</button><button class="secondary" data-format="json">JSON</button></div>
         <div class="studio-tools">Timeline <button id="edl" class="secondary">CMX EDL</button><button class="secondary" data-format="xml">FCP 7 XML</button></div>
         <p class="studio-meta">Timelines use 30 fps. Relink the original recordings in your editor.</p>
       </div>
-      <p class="studio-meta">Project files save edit points and transcript changes. Local audio stays on this device.</p>
+
     </section>
   </div>
   <section class="studio-cli" aria-labelledby="local-heading">
