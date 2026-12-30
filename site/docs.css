@@ -18,8 +18,12 @@
 #doc-search { display: block; width: 100%; margin: 10px 0 }
 .filter-note { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; margin-bottom: 20px }
 .doc-index nav { display: grid }
-.doc-index a { padding: 8px 0; text-decoration: none; color: var(--body) }
+.doc-index a { position: relative; padding: 9px 0 9px 12px; text-decoration: none; color: var(--body); border-inline-start: 2px solid transparent }
 .doc-index a:is(:hover,:focus-visible), .doc-content h2 a:hover, .version { color: var(--link) }
+.doc-index a.is-active { color: var(--ink); border-inline-start-color: var(--orange); font-weight: 620 }
+.doc-index a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+.doc-layout { scroll-margin-top: 20px }
+.doc-content section { scroll-margin-top: 24px }
 .doc-content section, .release-log article { padding-block: 36px 44px }
 .doc-content section + section, .release-log article + article { border-top: 1px solid var(--rule) }
 .doc-content section:focus { outline: none }
@@ -42,10 +46,12 @@
 }
 .doc-content pre code { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0 }
 .doc-content pre button {
+  flex: 0 0 auto;
   font: 560 14px/1.4 "Public Sans", system-ui, sans-serif;
-  padding: 5px 10px;
+  min-height: 44px;
+  padding: 8px 12px;
   border: 1px solid var(--rule);
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--paper);
 }
 .doc-content pre button:hover { border-color: var(--link) }
@@ -62,10 +68,23 @@
 .release-log article div > p + a { display: inline-block; margin-top: 14px; font-size: 15px; font-weight: 560 }
 @media (max-width: 760px) {
   .doc-layout, .release-log article { grid-template-columns: minmax(0, 1fr); gap: 16px }
-  .doc-index { position: static; max-height: none; overflow: visible; padding-top: 22px }
-  .doc-index nav { grid-template-columns: 1fr 1fr; column-gap: 14px }
-  .doc-content section { padding-block: 24px 36px }
+  .doc-index { position: sticky; top: 0; z-index: 5; max-height: none; overflow: hidden; padding: 4px 0 0; margin: 0; background: var(--paper) }
+  .doc-index #doc-filter { padding: 12px 0 6px; background: var(--paper) }
+  .doc-index nav { display: flex; gap: 16px; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; white-space: nowrap; padding: 0 0 4px; background: var(--paper); border-bottom: 1px solid var(--rule) }
+  .doc-index nav a { flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; padding: 6px 3px; border-inline-start: 0; border-bottom: 2px solid transparent }
+  .doc-index nav a.is-active { border-bottom-color: var(--orange) }
+  .doc-content section { padding-block: 24px 36px; scroll-margin-top: var(--index-height, 152px) }
+  @media (max-height: 490px) {
+    .doc-index { position: static }
+    .doc-content section { scroll-margin-top: 0 }
+  }
   .doc-content pre { flex-direction: column; font-size: 15px }
   .doc-content dt { padding-right: 12px }
   .release-log article > div:first-child { display: flex; gap: 20px; align-items: center }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .doc-index nav a, .doc-content section { scroll-behavior: smooth }
+  .doc-index nav a { transition: color .15s ease, border-color .15s ease }
+  .doc-content section { animation: package-open 180ms ease-out both }
 }
