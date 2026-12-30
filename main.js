@@ -54,34 +54,38 @@ function showInstall() {
 reserveSpace(installCode, Object.keys(installNotes).map(installCommand), formatCommand);
 reserveSpace(installNote, Object.values(installNotes));
 packageChoice.addEventListener("change", showInstall);
-packageChoice.parentElement.hidden = false;
+packageChoice.closest(".chooser").hidden = false;
 showInstall();
 
-// The two cues are the contents of fuel.srt on the project clock.
+// Same project clock as the downloadable SRT and WebVTT pairs.
+const previewPanel = document.querySelector(".scope");
 const seek = document.querySelector("#seek");
 const play = document.querySelector("#play");
 const counter = document.querySelector("#counter");
-const first = document.querySelector("#six");
-const second = document.querySelector("#hairpin");
-const duration = Number(seek.max);
+const gap = document.querySelector("#gap");
+const cueButtons = previewPanel.querySelectorAll(".cues button");
+const cueLength = 2.5;
+let secondStart = cueLength;
 let playing = false;
 let frame;
 let started;
-let selectedCue = 0;
 
 function draw(seconds) {
   seek.value = seconds;
   const t = Number(seek.value);
-  const cue = t < 2.5 ? 0 : 1;
-  if (selectedCue !== cue) {
-    selectedCue = cue;
-    first.classList.toggle("dim", cue === 1);
-    second.classList.toggle("dim", cue === 0);
-    document.querySelector("#channel").textContent = cue ? "AAA" : "BBB";
-    document.querySelector("#line").textContent = cue ? "Save fuel into the hairpin." : "Lift and coast through six.";
+  const cue = t < cueLength ? "first" : t < secondStart ? "gap" : "second";
+  const active = cue === "first" ? cueButtons[0] : cue === "second" ? cueButtons[1] : null;
+  if (cue !== previewPanel.dataset.cue) {
+    previewPanel.dataset.cue = cue;
+    document.querySelector("#channel").textContent = active?.querySelector("strong").textContent || "";
+    document.querySelector("#line").textContent = active?.querySelector(".sr").textContent || "";
+    cueButtons.forEach(button => button.removeAttribute("aria-current"));
+    active?.setAttribute("aria-current", "true");
   }
-  counter.textContent = t.toFixed(1) + " / 5.0 s";
-  seek.setAttribute("aria-valuetext", t.toFixed(1) + " seconds of 5, " + (cue ? "AAA" : "BBB"));
+  seek.style.setProperty("--played", (100 * t / Number(seek.max)) + "%");
+  counter.textContent = t.toFixed(2) + " / " + Number(seek.max).toFixed(2) + " s";
+  const channel = document.querySelector("#channel").textContent;
+  seek.setAttribute("aria-valuetext", t.toFixed(2) + " seconds of " + seek.max + ", " + (channel || "gap"));
 }
 
 function setPlayback(value) {
@@ -91,7 +95,7 @@ function setPlayback(value) {
   document.querySelector("#play-icon").setAttribute("d",
     playing ? "M5 4h5v16H5zm9 0h5v16h-5z" : "M5 3v18l15-9z");
   if (playing) {
-    if (Number(seek.value) >= duration) draw(0);
+    if (Number(seek.value) >= Number(seek.max)) draw(0);
     started = performance.now() - Number(seek.value) * 1000;
     frame = requestAnimationFrame(tick);
   }
@@ -99,21 +103,48 @@ function setPlayback(value) {
 
 function tick(now) {
   const current = (now - started) / 1000;
-  draw(Math.min(duration, current));
-  if (current >= duration) setPlayback(false);
+  draw(current);
+  if (current >= Number(seek.max)) setPlayback(false);
   else frame = requestAnimationFrame(tick);
+}
+
+function updateGap() {
+  setPlayback(false);
+  const pause = gap.checked ? 0.25 : 0;
+  const name = gap.checked ? "spaced" : "fuel";
+  secondStart = cueLength + pause;
+  seek.max = secondStart + cueLength;
+  cueButtons[1].querySelector("samp").textContent = secondStart.toFixed(2) + " – " + Number(seek.max).toFixed(2) + " s";
+  document.querySelector("#timing").textContent = gap.checked ?
+    "The pause moves the second subtitle from 2.50 s to 2.75 s." :
+    "The second subtitle starts at 2.50 s, right as the first ends.";
+  for (const link of document.querySelectorAll("#captions [download]")) {
+    const file = name + "." + link.download.split(".").pop();
+    link.href = "assets/" + file;
+    link.download = file;
+  }
+  formatCommand(document.querySelector("#export-command"),
+    "f1radio subtitles radio-demo/fuel.json --library radio-demo/drafts --clock project --gap " +
+    pause.toFixed(2) + " --format vtt -o " + name + ".vtt");
+  draw(0);
 }
 
 play.addEventListener("click", () => setPlayback(!playing));
 seek.addEventListener("input", () => {
   setPlayback(false);
-  draw(Number(seek.value));
+  draw(seek.value);
 });
+cueButtons.forEach((button, index) => button.addEventListener("click", () => {
+  setPlayback(false);
+  draw(index ? secondStart : 0);
+}));
+gap.addEventListener("change", updateGap);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) setPlayback(false);
 });
-draw(0);
-document.querySelector(".transport").hidden = false;
+updateGap();
+previewPanel.querySelector(".timeline").hidden = false;
+
 
 // Captured outputs from the bundled five-call example. No model or server in the browser.
 const calls = [
@@ -199,41 +230,87 @@ filters.addEventListener("change", showResults);
 filters.hidden = false;
 showResults();
 
-let dismiss;
+const copyStatus = document.querySelector("#message");
 for (const button of document.querySelectorAll("[data-copy]")) {
   button.hidden = false;
+  const icon = button.querySelector("use");
+  const target = button.parentElement.querySelector("code");
+  let hint;
+  let dismiss;
+  let attempt = 0;
+  function reset() {
+    attempt++;
+    clearTimeout(dismiss);
+    icon.setAttribute("href", "#copy");
+    button.classList.remove("copied");
+    hint?.remove();
+  }
+  // A different search or package produces a different command.
+  button.closest("#demo, #start, #captions")?.addEventListener("change", event => {
+    if (event.target !== seek) reset();
+  });
   button.addEventListener("click", async () => {
-    const target = button.parentElement.querySelector("code");
-    const status = document.querySelector("#message");
+    reset();
+    const request = attempt;
+    copyStatus.textContent = "";
     try {
       await navigator.clipboard.writeText(target.textContent);
-      status.textContent = "Copied to clipboard";
+      if (request !== attempt) return;
+      icon.setAttribute("href", "#check");
+      button.classList.add("copied");
+      copyStatus.textContent = "Copied to clipboard";
     } catch {
+      if (request !== attempt) return;
       const selection = window.getSelection();
       const range = document.createRange();
       range.selectNodeContents(target);
       selection.removeAllRanges();
       selection.addRange(range);
-      status.textContent = "Text selected. Use your device’s copy command.";
+      hint = document.createElement("small");
+      hint.className = "copy-hint";
+      hint.textContent = "Text selected. Use your device’s copy command.";
+      copyStatus.textContent = hint.textContent;
+      button.parentElement.after(hint);
     }
-    clearTimeout(dismiss);
-    dismiss = setTimeout(() => { status.textContent = ""; }, 2600);
+    dismiss = setTimeout(reset, button.classList.contains("copied") ? 1800 : 5000);
   });
 }
 
-const pages = [...document.querySelectorAll(".guide nav a")];
+const guideIndex = document.querySelector(".guide-index");
+const guideToggle = guideIndex.querySelector(".guide-toggle");
+const pages = [...guideIndex.querySelectorAll("nav a")];
+function setGuideOpen(open) {
+  guideToggle.setAttribute("aria-expanded", String(open));
+}
+guideToggle.hidden = false;
+guideToggle.addEventListener("click", () => setGuideOpen(guideToggle.getAttribute("aria-expanded") !== "true"));
+document.addEventListener("click", event => {
+  if (!guideIndex.contains(event.target) || event.target.closest("#guide-nav a")) setGuideOpen(false);
+});
+document.addEventListener("focusin", event => {
+  if (!guideIndex.contains(event.target)) setGuideOpen(false);
+});
+guideIndex.addEventListener("keydown", event => {
+  if (event.key === "Escape" && guideToggle.getAttribute("aria-expanded") === "true") {
+    setGuideOpen(false);
+    guideToggle.focus();
+  }
+});
+let activePage;
 function trackPage() {
   const nearBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
   const current = nearBottom ? pages[pages.length - 1] :
     pages.filter(link => document.querySelector(link.hash).getBoundingClientRect().top <= 88).pop() || pages[0];
-  for (const link of pages) {
-    if (link === current) link.setAttribute("aria-current", "location");
-    else link.removeAttribute("aria-current");
-  }
+  if (activePage === current) return;
+  activePage?.removeAttribute("aria-current");
+  current.setAttribute("aria-current", "location");
+  guideToggle.querySelector("span").textContent = current.textContent;
+  activePage = current;
 }
 document.addEventListener("scroll", trackPage, {passive: true});
 window.addEventListener("resize", trackPage);
 trackPage();
+
 
 // Without JavaScript the poster links to the standalone film and transcript.
 const cinema = document.querySelector(".cinema");
