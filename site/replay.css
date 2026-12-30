@@ -234,8 +234,19 @@
 #compare-driver-wrap .select-field select {
   font-size: 14px;
 }
-.feed li button {
-  grid-template-columns: 9ch 4ch minmax(0, 1fr);
+.feed {
+  min-width: 0;
+  container-type: inline-size;
+}
+.feed li button .message,
+.feed li button small,
+.track-head h2,
+#broadcast {
+  overflow-wrap: anywhere;
+}
+.feed li button .message {
+  grid-column: 3;
+  width: 100%;
 }
 .feed li button small {
   grid-column: 3;
@@ -244,6 +255,8 @@
   font-weight: 450;
 }
 .feed li button .driver-code {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   color: var(--link);
   font-weight: 650;
   font-family: ui-monospace, monospace;
@@ -354,7 +367,7 @@
 }
 .feed li button {
   display: grid;
-  grid-template-columns: 9ch 1fr;
+  grid-template-columns: max-content 4ch minmax(0, 1fr);
   width: 100%;
   padding: 10px;
   align-items: baseline;
@@ -364,6 +377,17 @@
   min-height: 66px;
   font-size: 16px;
   line-height: 1.4;
+}
+@container (max-width: 420px) {
+  .feed li button {
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 12px;
+    padding: 12px;
+  }
+  .feed li button .message,
+  .feed li button small {
+    grid-column: 1 / -1;
+  }
 }
 .feed li button:hover {
   background: var(--tint);
@@ -473,9 +497,6 @@
   #replay {
     gap: 20px;
   }
-  .feed {
-    min-width: 0;
-  }
 }
 @media (max-width: 370px) {
   .track-head samp {
@@ -493,13 +514,6 @@
   }
   .map {
     padding-inline: 12px;
-  }
-  .feed li button {
-    grid-template-columns: 7ch 3ch minmax(0, 1fr);
-    gap: 5px;
-  }
-  .feed li button small {
-    grid-column: 3;
   }
   .clip-alignment {
     padding-left: 6px;
