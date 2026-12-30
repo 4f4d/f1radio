@@ -77,7 +77,9 @@
       track.style.setProperty("--width", (100 * count / max) + "%");
       bar.append(node("span", code), track, node("b", count));
       bar.dataset.driver = code;
-      bar.setAttribute("aria-label", code + ", " + count + (count === 1 ? " recording" : " recordings"));
+      const unit = node("span", count === 1 ? " recording" : " recordings");
+      unit.className = "sr";
+      bar.append(unit);
       bar.onclick = () => {
         driver.value = driver.value === code ? "" : code;
         driver.dispatchEvent(new Event("change"));
@@ -91,6 +93,13 @@
     if (driver.value) params.set("driver", driver.value);
     history.replaceState(null, "", "?" + params + location.hash);
     el("share").removeAttribute("data-success");
+    window.setRaceLinks(params);
+    try {
+      const key = "f1radio-recent";
+      const path = "coverage.html?" + params;
+      const recent = JSON.parse(sessionStorage.getItem(key) || "[]");
+      sessionStorage.setItem(key, JSON.stringify([...recent.filter(link => link !== path).slice(-2), path]));
+    } catch { /* Storage is optional. */ }
     commands(race);
     el("times").hidden = !race.total;
     if (!race.total) return;

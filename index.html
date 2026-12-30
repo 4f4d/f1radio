@@ -17,12 +17,12 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://4f4d.github.io/f1radio/">
   <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
-  <script src="theme.js?v=2"></script>
+  <script src="theme.js?v=220"></script>
   <link rel="stylesheet" href="assets/font.css?v=public-sans">
-  <link rel="stylesheet" href="style.css?v=interactive-1">
-  <link rel="stylesheet" href="app.css">
-  <script defer src="app.js"></script>
-  <script src="main.js?v=guides-1" defer></script>
+  <link rel="stylesheet" href="style.css?v=220">
+  <link rel="stylesheet" href="app.css?v=220">
+  <script defer src="app.js?v=220"></script>
+  <script src="main.js?v=220" defer></script>
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -60,10 +60,10 @@
   <section id="main" class="shell opening" tabindex="-1" aria-labelledby="intro">
     <div class="pitch">
       <h1 id="intro">Search F1<br>team radio<span class="stop">.</span></h1>
-      <p>Find a call, check the lap and export subtitles with a free Python library and terminal app.</p>
+      <p>Find a call, check the lap and cut timed captions. Work in the browser, in Python or from your terminal.</p>
       <div class="install"><code><span>pip install f1radio</span>
 <span>f1radio demo</span></code><button type="button" data-copy aria-label="Copy install and demo commands" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
-      <div class="next"><a href="#start">Install options</a><a href="#python">Python example</a></div>
+      <div class="next"><a href="#start">Install options</a><a href="studio.html">Open Studio</a></div>
     </div>
     <div class="cinema">
       <picture class="suzuka">
@@ -71,7 +71,7 @@
         <img src="assets/suzuka.webp" alt="" fetchpriority="high" width="2100" height="1400">
       </picture>
       <div class="screen">
-        <a href="films.html#pit-wall" class="play-film" aria-label="Play Pit Wall, a 50-second walkthrough">
+        <a href="films.html#pit-wall" class="play-film" aria-label="Play Pit Wall 0:50">
           <span class="film-bar">
             <svg class="play-symbol" aria-hidden="true" viewBox="0 0 56 56"><circle cx="28" cy="28" r="28"/><path d="M23 18 39 28 23 38Z"/></svg>
             <span>Play Pit Wall</span>
@@ -102,22 +102,22 @@
         </dialog>
       </div>
       <div class="chapters" role="group" aria-label="Jump to a chapter in Pit Wall" hidden>
-        <button type="button" data-start="9.18" aria-label="Search, play from 9 seconds">
+        <button type="button" data-start="9.18" aria-label="Search 0:09, play chapter">
           <img src="films/search.webp" width="400" height="224" alt="">
           <span>Search <time datetime="PT9S">0:09</time></span>
         </button>
-        <button type="button" data-start="26.45" aria-label="Export, play from 26 seconds">
+        <button type="button" data-start="26.45" aria-label="Export 0:26, play chapter">
           <img src="films/export.webp" width="400" height="224" alt="">
           <span>Export <time datetime="PT26S">0:26</time></span>
         </button>
-        <button type="button" data-start="34.25" aria-label="Replay, play from 34 seconds">
+        <button type="button" data-start="34.25" aria-label="Replay 0:34, play chapter">
           <img src="films/replay.webp" width="400" height="224" alt="">
           <span>Replay <time datetime="PT34S">0:34</time></span>
         </button>
       </div>
       <div class="film-steps">
         <a href="studio.html?q=back+straight">Try the film’s search <svg aria-hidden="true"><use href="#out"/></svg></a>
-        <a href="replay.html">Replay all six calls</a>
+        <a href="replay.html?demo=1">Replay all six calls</a>
       </div>
     </div>
   </section>
@@ -233,6 +233,7 @@
         <div class="cmd"><code>python -m pip install f1radio</code><button type="button" data-copy aria-label="Copy package command" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
         <p class="note">Search existing transcripts, check historical sessions and export subtitles. The offline demo works with this install.</p>
       </div>
+      <p>Run <code>f1radio studio</code> to open your recordings in a local browser. <a href="docs.html#studio">See the session options</a>.</p>
       <div class="links"><a href="https://github.com/4f4d/f1radio/blob/main/docs/installation.md">Compare all extras</a><a href="https://github.com/4f4d/f1radio/blob/main/docs/models.md">Set up a local model</a></div>
     </section>
     <section id="save">
@@ -323,10 +324,10 @@ for hit in sorted(hits, key=lambda hit: hit.marker_utc):
 </div>
 </main>
 <footer class="shell">
-  <a href="./" class="home" aria-label="Back to top"><svg aria-hidden="true"><use href="#bars"/></svg>f1radio</a>
+  <a href="./" class="home" aria-label="f1radio, back to top"><svg aria-hidden="true"><use href="#bars"/></svg>f1radio</a>
   <p>Unofficial and open source. <a href="https://github.com/4f4d/f1radio/blob/main/LICENSE">Apache 2.0</a> covers the code.
     <a href="films.html#credits">Film and photo credits</a> · <a href="https://github.com/4f4d/f1radio/blob/main/NOTICE">Media notice</a> · <a href="https://pypi.org/project/f1radio/">PyPI</a></p>
-  <a href="changelog.html">Changelog · v2.1.0</a>
+  <a href="changelog.html">Changelog · v2.2.0</a>
 </footer>
 <p class="sr" role="status" id="message"></p>
 </body>

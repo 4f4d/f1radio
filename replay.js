@@ -1,195 +1,671 @@
 "use strict";
-
 (() => {
-  const el = id => document.getElementById(id);
-  const transport = el("transport");
-  const position = el("position");
-  const warning = el("loading");
-  const fast = el("fast");
-  const duration = Number(position.max);
-  const origin = Date.parse("2026-07-19T15:24:15Z");
-  const course = el("lap");
-  const length = course.getTotalLength();
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const timer = seconds => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
-  const utc = seconds => new Date(origin + seconds * 1000).toISOString().slice(11,19);
-  const files = "data/westhaven/";
-  let calls;
-  let buffers;
-  let context;
-  let sources = [];
-  let elapsed = 0;
-  let frame;
-  let generation = 0;
-  let playing = false;
-  let previousIndex = -2;
-  let lastClock;
-
-  function render(seconds) {
-    elapsed = Math.min(duration, Math.max(0, seconds));
-    const current = calls.findLastIndex(call => call.start <= elapsed);
-    if (current !== previousIndex) {
-      previousIndex = current;
-      el("heard").textContent = (current + 1) + " / " + calls.length;
-      calls.forEach((call, index) => {
-        call.message.textContent = index <= current ? call.text : "Jump to call " + (index + 1);
-        if (index === current) call.button.setAttribute("aria-current", "true");
-        else call.button.removeAttribute("aria-current");
-      });
-      el("previous").disabled = current < 0;
-      el("next").disabled = current === calls.length - 1;
+  const $ = (id) => document.getElementById(id),
+    q = (id) => $(id),
+    reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let session = null,
+    calls = [],
+    audio = null,
+    playing = false,
+    frame = 0,
+    token = 0,
+    elapsed = 0,
+    offset = 0,
+    speed = 12,
+    corrections = new Map(),
+    active = -1,
+    reveal = false;
+  const sources = [],
+    rows = new Map();
+  const originalPath = q("lap").getAttribute("d");
+  const relative = () => session.calls.every((c) => !c.date);
+  const stamp = (t) =>
+    relative()
+      ? "+" + fmt(t)
+      : new Date(session.origin + t * 1000).toISOString().slice(11, 19);
+  const fmt = (t) =>
+    Math.floor(Math.max(0, t) / 60) +
+    ":" +
+    String(Math.floor(Math.max(0, t) % 60)).padStart(2, "0");
+  const startOf = (c) => c.start + offset + (corrections.get(c.clip_id) || 0),
+    endOf = (c) => startOf(c) + c.duration_seconds;
+  const max = () => Number(q("position").max);
+  const fingerprint = (value) => {
+    let a = 2166136261,
+      b = 2246822519;
+    for (let i = 0; i < value.length; i++) {
+      const code = value.charCodeAt(i);
+      a = Math.imul(a ^ code, 16777619);
+      b = Math.imul(b ^ code, 3266489917);
     }
-    const active = calls[current];
-    const line = active && elapsed < active.start + active.duration_seconds ? active.text : "";
-    if (el("broadcast").textContent !== line) el("broadcast").textContent = line;
-    if (Math.floor(elapsed) !== lastClock) {
-      lastClock = Math.floor(elapsed);
-      el("clock").textContent = utc(elapsed) + " UTC";
-      el("elapsed").textContent = timer(elapsed) + " / " + timer(duration);
-      position.setAttribute("aria-valuetext", timer(elapsed) + ", " + utc(elapsed) + " UTC");
-    }
-    position.value = elapsed;
-    // The circuit is illustrative. Both back-straight calls land at the same bend.
-    const distance = length * ((elapsed + 16) % 90) / 90;
-    const point = course.getPointAtLength(distance);
-    el("car").setAttribute("transform", "translate(" + point.x + " " + point.y + ")");
-    el("progress").setAttribute("stroke-dasharray", distance + " " + length);
-    if (!playing) transport.textContent = elapsed === duration ? "Replay" : "Play";
-  }
-
+    return (
+      (a >>> 0).toString(16).padStart(8, "0") +
+      (b >>> 0).toString(16).padStart(8, "0")
+    );
+  };
+  const sessionKey = () =>
+    fingerprint(
+      JSON.stringify([
+        session.year ?? null,
+        session.race || "",
+        session.session_type || "",
+        session.calls.map((call) => [
+          call.clip_id,
+          call.date,
+          call.offset,
+          call.start,
+        ]),
+      ]),
+    );
   function stop() {
-    generation++;
+    token++;
     playing = false;
     cancelAnimationFrame(frame);
-    for (const node of sources) node.stop();
-    sources = [];
-    transport.textContent = elapsed === duration ? "Replay" : "Play";
+    for (const n of sources.splice(0)) {
+      try {
+        n.stop();
+      } catch {}
+    }
+    q("transport").textContent = elapsed >= max() ? "Replay" : "Play";
+    q("mini-transport").textContent = q("transport").textContent;
   }
-
-  async function decode(call) {
-    const response = await fetch(files + call.path);
-    if (!response.ok) throw new Error("Missing audio");
-    return context.decodeAudioData(await response.arrayBuffer());
+  function context(c) {
+    const line = q("next-event");
+    const ev = c?.events?.join(" · "),
+      next = reveal && session.events?.find((x) => x.start >= startOf(c || {}));
+    line.hidden = !ev && !next;
+    line.textContent = ev
+      ? "Race context · " + ev
+      : next
+        ? "What happened next · " + next.text
+        : "";
+    q("lap-context").textContent =
+      c?.lap != null ? "Lap " + c.lap : "Session timeline";
+    q("track-context").textContent =
+      [
+        c?.driver,
+        c?.position != null ? "P" + c.position : "",
+        c?.compound,
+        c?.gap,
+      ]
+        .filter(Boolean)
+        .join(" · ") ||
+      (session.demo ? "RIV · illustrative" : "Session position");
   }
-
-  // Schedule the six buffers on the audio clock. Only silent intervals accelerate.
-  async function start() {
+  function drawCircuit(points) {
+    const p = q("lap");
+    const valid =
+      Array.isArray(points) &&
+      points.length > 2 &&
+      points.every(
+        (point) =>
+          Array.isArray(point) &&
+          point.length === 2 &&
+          point.every(Number.isFinite),
+      );
+    q("track").hidden = !valid && !session.demo;
+    q("session-trace").hidden = valid || !!session.demo;
+    q("track").style.display = !valid && !session.demo ? "none" : "";
+    q("session-trace").style.display = valid || session.demo ? "none" : "";
+    if (!valid) p.setAttribute("d", originalPath);
+    q("track-label").style.display = session.demo ? "" : "none";
+    q("track").querySelector(":scope > path").style.display = session.demo
+      ? ""
+      : "none";
+    if (valid) {
+      const xs = points.map((a) => a[0]),
+        ys = points.map((a) => a[1]),
+        loX = Math.min(...xs),
+        hiX = Math.max(...xs),
+        loY = Math.min(...ys),
+        hiY = Math.max(...ys),
+        scale = Math.min(
+          560 / Math.max(1, hiX - loX),
+          230 / Math.max(1, hiY - loY),
+        );
+      p.setAttribute(
+        "d",
+        "M" +
+          points
+            .map(([x, y]) =>
+              [40 + (x - loX) * scale, 25 + (y - loY) * scale].join(" "),
+            )
+            .join(" L") +
+          " Z",
+      );
+      q("track-label").textContent = "Circuit outline";
+    } else
+      q("track-label").textContent = session.demo
+        ? "Back straight"
+        : "Session timing";
+    q("track").setAttribute(
+      "aria-label",
+      valid ? "Session circuit outline" : "Illustrative Westhaven circuit",
+    );
+  }
+  function setSession(s) {
     stop();
-    if (elapsed >= duration) render(0);
-    const request = generation;
+    session = s;
+    calls = (s?.calls || []).slice();
+    offset = 0;
+    corrections.clear();
+    active = -2;
+    reveal = q("spoilers").checked = false;
+    q("offset").value = "0";
+    q("offset-summary").textContent = "0.0 s";
+    q("replay").hidden = !calls.length;
+    q("mini-player").hidden = !calls.length;
+    q("loading").hidden = !!calls.length;
+    q("log").replaceChildren();
+    q("points").replaceChildren();
+    q("broadcast").textContent = "";
+    rows.clear();
+    q("moment").hidden = !!s.private;
+    q("timing-corrections").hidden = !calls.length;
+    q("moment").textContent = s.private
+      ? "Private session"
+      : "Copy replay link";
+    if (!calls.length) {
+      q("loading").textContent =
+        "Choose local session recordings to open Replay.";
+      q("export-corrections").disabled = true;
+      return;
+    }
+    q("race-title").textContent =
+      (s.demo ? "Westhaven" : s.name) ||
+      [s.year, s.race, s.session_type].filter(Boolean).join(" · ") ||
+      "Race session";
+    q("session-eyebrow").textContent = s.demo
+      ? "FICTIONAL DEMO"
+      : [s.year, s.session_type].filter(Boolean).join(" · ").toUpperCase();
+    q("session-note").textContent = s.demo
+      ? "Westhaven uses fictional calls and an illustrative circuit. Real-session audio stays on this device."
+      : "Audio stays on this device. Corrections contain clip IDs and offsets, never recordings or local paths.";
+    q("position").max = String(s.duration || Math.max(1, ...calls.map(endOf)));
+    drawCircuit(s.circuit);
+    const ds = [...new Set(calls.map((c) => c.driver).filter(Boolean))],
+      base = s.driver || ds[0] || "";
+    q("compare-driver").replaceChildren(
+      ...ds
+        .filter((d) => d !== base)
+        .map((d) => {
+          const o = document.createElement("option");
+          o.value = o.textContent = d;
+          return o;
+        }),
+    );
+    q("compare").closest("label").hidden = ds.length < 2;
+    q("compare").disabled = ds.length < 2;
+    q("compare").checked = false;
+    q("compare-driver-wrap").hidden = true;
+    const p = new URLSearchParams(location.search),
+      t = p.has("t") ? Number(p.get("t")) : s.demo ? 115 : 0,
+      o = Number(p.get("offset"));
+    if (Number.isFinite(o) && Math.abs(o) <= 30) {
+      offset = o;
+      q("offset").value = String(o);
+      labelOffset();
+    }
+    renderRows();
+    render(Number.isFinite(t) && t >= 0 ? t : 0);
+    q("export-corrections").disabled = false;
+    q("correction-status").textContent =
+      "Corrections stay on this device until exported";
+  }
+  function renderRows() {
+    q("points").replaceChildren();
+    q("log").replaceChildren();
+    rows.clear();
+    const compare = q("compare").checked,
+      sel = q("compare-driver").value;
+    const main = session.driver || session.calls.find((c) => c.driver)?.driver;
+    calls = session.calls.filter((c) =>
+      compare
+        ? c.driver === main || c.driver === sel
+        : !session.driver || c.driver === session.driver,
+    );
+    calls.sort((a, b) => startOf(a) - startOf(b));
+    q("driver-lanes").textContent = compare
+      ? main + " and " + sel + " · playback follows both drivers"
+      : "";
+    q("position").max = String(
+      Math.max(1, session.duration, ...calls.map(endOf)),
+    );
+    active = -2;
+    for (const c of calls) {
+      const li = document.createElement("li"),
+        b = document.createElement("button"),
+        time = document.createElement("time"),
+        driver = document.createElement("span"),
+        text = document.createElement("span"),
+        meta = document.createElement("small");
+      b.type = "button";
+      b.dataset.clip = c.clip_id;
+      time.dateTime = c.date || "";
+      time.textContent = stamp(startOf(c));
+      driver.className = "driver-code";
+      driver.textContent = c.driver || "—";
+      text.className = "message";
+      text.textContent =
+        reveal || startOf(c) <= elapsed
+          ? c.text || (c.src ? "Transcript unavailable" : "Audio unavailable")
+          : "Upcoming call · " + (c.driver || "driver");
+      meta.textContent = [
+        c.timing === "published" ? "" : c.timing,
+        c.lap != null ? "Lap " + c.lap : "",
+        c.position != null ? "P" + c.position : "",
+        c.compound,
+        c.events?.join(" · "),
+        ["silent", "corrupt", "missing"].includes(c.quality)
+          ? "Audio " + c.quality
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      b.append(time, driver, text);
+      if (meta.textContent) b.append(meta);
+      b.onclick = () => jump(startOf(c));
+      li.dataset.driver = c.driver || "";
+      li.append(b);
+      q("log").append(li);
+      rows.set(c.clip_id, { b, text, call: c, meta });
+      const mark = document.createElement("i");
+      mark.style.left =
+        Math.max(0, Math.min(100, (startOf(c) / max()) * 100)) + "%";
+      mark.title = (c.driver || "Radio") + " " + time.textContent;
+      q("points").append(mark);
+    }
+  }
+  function render(t) {
+    if (!session) return;
+    elapsed = Math.max(0, Math.min(max(), t));
+    const i = calls.findLastIndex((c) => startOf(c) <= elapsed),
+      c = calls[i];
+    if (i !== active) {
+      active = i;
+      q("heard").textContent = Math.max(0, i + 1) + " / " + calls.length;
+      for (const r of rows.values()) {
+        const call = r.call;
+        r.meta.hidden = !reveal && startOf(call) > elapsed;
+        if (call === c) r.b.setAttribute("aria-current", "true");
+        else r.b.removeAttribute("aria-current");
+        r.text.textContent =
+          reveal || startOf(call) <= elapsed
+            ? call.text ||
+              (call.src ? "Transcript unavailable" : "Audio unavailable")
+            : "Upcoming call · " + (call.driver || "driver");
+      }
+      q("previous").disabled = i < 0;
+      q("next").disabled = i >= calls.length - 1;
+      q("mini-next").disabled = q("next").disabled;
+      context(c);
+      q("clip-correction").hidden = !c;
+      q("correction-driver").textContent = c
+        ? (c.driver || "Selected call") + " · " + stamp(startOf(c))
+        : "Select a call";
+      const adjustment = c ? corrections.get(c.clip_id) || 0 : 0;
+      q("clip-offset").textContent =
+        (adjustment > 0 ? "+" : "") + adjustment.toFixed(1) + " s";
+    }
+    q("broadcast").textContent =
+      c && elapsed < endOf(c)
+        ? c.text || (c.src ? "Playing radio audio" : "No audio for this call")
+        : "";
+    q("mini-driver").textContent =
+      c?.driver || (session.demo ? "RIV" : "Radio");
+    q("mini-message").textContent =
+      c?.text || (c?.src ? "Transcript unavailable" : "Select a call");
+    q("mini-transport").textContent = playing
+      ? "Pause"
+      : elapsed >= max()
+        ? "Replay"
+        : "Play";
+    q("clock").textContent = stamp(elapsed) + (relative() ? "" : " UTC");
+    q("elapsed").textContent = fmt(elapsed) + " / " + fmt(max());
+    q("position").value = String(elapsed);
+    q("position").setAttribute(
+      "aria-valuetext",
+      fmt(elapsed) + ", " + stamp(elapsed) + (relative() ? "" : " UTC"),
+    );
+    const path = q("lap"),
+      len = path.getTotalLength(),
+      d = len * (session.demo ? ((elapsed + 16) % 90) / 90 : elapsed / max()),
+      pt = path.getPointAtLength(d);
+    q("car").setAttribute("transform", "translate(" + pt.x + " " + pt.y + ")");
+    q("progress").setAttribute("stroke-dasharray", d + " " + len);
+    if (!session.demo && !session.circuit?.length)
+      q("trace-progress").style.width = (elapsed / max()) * 100 + "%";
+    if (!playing)
+      q("transport").textContent = elapsed >= max() ? "Replay" : "Play";
+  }
+  function wallFor(t, from = 0) {
+    let wall = 0,
+      cursor = from;
+    for (const c of calls) {
+      const a = startOf(c),
+        b = endOf(c);
+      if (b <= cursor) continue;
+      if (a > cursor) {
+        const e = Math.min(t, a);
+        wall += (e - cursor) / speed;
+        cursor = e;
+        if (t <= a) return wall;
+      }
+      if (cursor < b) {
+        const e = Math.min(t, b);
+        wall += e - cursor;
+        cursor = e;
+        if (t <= b) return wall;
+      }
+    }
+    return wall + Math.max(0, t - cursor) / speed;
+  }
+  function timelineAt(w, from) {
+    let cursor = from,
+      rem = w;
+    for (const c of calls) {
+      const a = startOf(c),
+        b = endOf(c);
+      if (b <= cursor) continue;
+      if (a > cursor) {
+        const gap = a - cursor,
+          d = gap / speed;
+        if (rem < d) return cursor + rem * speed;
+        rem -= d;
+        cursor = a;
+      }
+      if (cursor < b) {
+        const dur = b - cursor;
+        if (rem < dur) return cursor + rem;
+        rem -= dur;
+        cursor = b;
+      }
+    }
+    return Math.min(max(), cursor + rem * speed);
+  }
+  async function buffer(c) {
+    return window.radioSession.buffer(c, audio);
+  }
+  async function play() {
+    stop();
+    if (elapsed >= max()) render(0);
+    const my = token;
     playing = true;
-    transport.textContent = "Pause";
-    warning.hidden = true;
+    q("transport").textContent = "Pause";
     try {
-      context ??= new AudioContext();
-      await context.resume();
-      if (request !== generation) return;
-      if (!buffers) {
-        const decoded = await Promise.all(calls.map(decode));
-        if (request !== generation) return;
-        buffers = decoded;
-      }
-      const segments = [];
-      let when = context.currentTime + .035;
-      let cursor = elapsed;
-      function segment(end, speed) {
-        if (end <= cursor) return;
-        segments.push({cursor, when, speed});
-        when += (end - cursor) / speed;
-        cursor = end;
-      }
-      const speed = fast.checked ? 12 : 1;
-      calls.forEach((call, i) => {
-        const end = call.start + call.duration_seconds;
-        if (end <= cursor) return;
-        segment(call.start, speed);
-        const node = context.createBufferSource();
-        node.buffer = buffers[i];
-        node.connect(context.destination);
-        node.start(when, cursor - call.start, end - cursor);
-        sources.push(node);
-        segment(end, 1);
-      });
-      segment(duration, speed);
-      const tick = () => {
-        const now = context.currentTime;
-        if (now >= when) {
-          stop();
-          render(duration);
-          return;
+      audio ??= new AudioContext();
+      await audio.resume();
+      q("loading").hidden = true;
+      const origin = elapsed;
+      let began,
+        index = 0,
+        loading = false;
+      // Schedule a short lookahead, so long sessions can play before the last MP3 decodes.
+      const schedule = async () => {
+        if (loading || my !== token) return;
+        loading = true;
+        try {
+          while (index < calls.length && my === token) {
+            const c = calls[index];
+            if (
+              began !== undefined &&
+              wallFor(Math.max(origin, startOf(c)), origin) >
+                audio.currentTime - began + 7
+            )
+              break;
+            index++;
+            if (!c.src || endOf(c) <= origin) continue;
+            let buf;
+            try {
+              buf = await buffer(c);
+            } catch {
+              continue;
+            }
+            if (my !== token) return;
+            const from = Math.max(origin, startOf(c));
+            if (from >= endOf(c)) continue;
+            began ??= audio.currentTime + 0.015;
+            const when = began + wallFor(from, origin);
+            const n = audio.createBufferSource();
+            n.buffer = buf;
+            n.connect(audio.destination);
+            n.start(when, from - startOf(c), endOf(c) - from);
+            sources.push(n);
+            n.onended = () => {
+              const at = sources.indexOf(n);
+              if (at >= 0) sources.splice(at, 1);
+            };
+          }
+        } finally {
+          loading = false;
         }
-        const part = segments.findLast(item => item.when <= now);
-        if (part) {
-          const next = part.cursor + (now - part.when) * part.speed;
-          if (!reduced.matches || next - elapsed >= .5) render(next);
+      };
+      await schedule();
+      if (my !== token) return;
+      const tick = () => {
+        if (!playing || my !== token) return;
+        if (index < calls.length && !loading)
+          schedule().catch(() => {
+            if (my === token) {
+              stop();
+              q("loading").hidden = false;
+              q("loading").textContent =
+                "Check the selected audio and try again.";
+            }
+          });
+        const t = timelineAt(Math.max(0, audio.currentTime - began), origin);
+        if (!reduced.matches || t - elapsed >= 0.3) render(t);
+        if (t >= max()) {
+          stop();
+          render(max());
+          return;
         }
         frame = requestAnimationFrame(tick);
       };
+      if (!sources.length) {
+        stop();
+        q("loading").hidden = false;
+        q("loading").textContent =
+          "No playable audio at this position. Choose another call or check the imported recordings.";
+        return;
+      }
       tick();
     } catch {
-      if (request !== generation) return;
+      if (my !== token) return;
       stop();
-      buffers = undefined;
-      warning.hidden = false;
-      warning.textContent = "Audio unavailable. Scrub the clock to read the calls, or retry playback.";
+      q("loading").hidden = false;
+      q("loading").textContent =
+        "Audio is unavailable. Check this local recording and try again.";
     }
   }
-
-  function jump(seconds) {
+  function jump(t) {
     const resume = playing;
     stop();
-    render(seconds);
-    if (resume) start();
+    render(t);
+    if (resume) play();
   }
-
-  function init([texts, race, lines]) {
-    const markers = lines.trim().split("\n").map(line => JSON.parse(line));
-    calls = markers.map((batch, i) => {
-      const call = texts.find(item => item.clip_id === batch.markers[0].clip_id);
-      const start = batch.elapsed_seconds;
-      const tick = document.createElement("i");
-      tick.style.left = start / duration * 100 + "%";
-      el("points").append(tick);
-      const item = document.createElement("li");
-      const button = document.createElement("button");
-      const time = document.createElement("time");
-      const message = document.createElement("span");
-      time.textContent = utc(start);
-      time.dateTime = batch.utc;
-      button.append(time, message);
-      button.addEventListener("click", () => jump(start));
-      item.append(button);
-      el("log").append(item);
-      return {start, button, message, path: race.clips[i].local_path, ...call};
-    });
-    const t = Number(new URLSearchParams(location.search).get("t") ?? "115");
-    render(Number.isFinite(t) && t >= 0 && t <= duration ? t : 115);
-    el("replay").hidden = false;
-    warning.hidden = true;
-    transport.onclick = () => playing ? stop() : start();
-    position.oninput = () => { stop(); render(Number(position.value)); };
-    fast.onchange = () => { if (playing) start(); };
-    el("previous").onclick = () => jump(calls.findLast(c => c.start < elapsed - .5)?.start ?? 0);
-    el("next").onclick = () => jump(calls.find(c => c.start > elapsed)?.start ?? duration);
-    el("moment").onclick = event => {
-      const url = new URL(location.pathname, location.origin);
-      url.searchParams.set("t", Math.floor(elapsed * 10) / 10);
-      window.siteCopy(event.currentTarget, url.href);
-    };
-    document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
-    window.addEventListener("pagehide", stop);
+  function labelOffset() {
+    q("offset-summary").textContent =
+      (offset > 0 ? "+" : "") + offset.toFixed(1) + " s";
   }
-
-  for (const button of document.querySelectorAll(".recipe button")) {
-    button.onclick = () => window.siteCopy(button, button.previousElementSibling.textContent);
+  function nudgeSelected(delta) {
+    const c = calls[active];
+    if (!c) return;
+    const resume = playing;
+    stop();
+    const value =
+      Math.round(
+        Math.max(
+          -120,
+          Math.min(120, (corrections.get(c.clip_id) || 0) + delta),
+        ) * 10,
+      ) / 10;
+    corrections.set(c.clip_id, value);
+    // Keep the selected call under the playhead when its corrected start moves.
+    elapsed = Math.max(0, Math.min(max(), elapsed + delta));
+    active = -1;
+    renderRows();
+    render(elapsed);
+    q("correction-status").textContent =
+      "Adjusted playback for " +
+      (c.driver || "this call") +
+      ". Export to keep this adjustment.";
+    if (resume) play();
   }
-  warning.hidden = false;
-  warning.textContent = "Loading replay…";
-  Promise.all(["calls.json", "race.json", "markers.jsonl"].map(async file => {
-    const response = await fetch(files + file);
-    if (!response.ok) throw new Error("Missing data");
-    return file.endsWith(".jsonl") ? response.text() : response.json();
-  })).then(init).catch(() => {
-    warning.textContent = "Couldn’t load the replay. Reload the page or download the project below.";
+  function exportFile() {
+    const data = {
+        schema_version: 1,
+        kind: "f1radio_timing_corrections",
+        session_id: sessionKey(),
+        global_offset_seconds: offset,
+        corrections: [...corrections].map(([clip_id, offset_seconds]) => ({
+          clip_id: fingerprint(clip_id),
+          offset_seconds,
+        })),
+      },
+      a = document.createElement("a"),
+      url = URL.createObjectURL(
+        new Blob([JSON.stringify(data, null, 2) + "\n"], {
+          type: "application/json",
+        }),
+      );
+    a.href = url;
+    a.download = "f1radio-timing-corrections.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  q("transport").onclick = () => (playing ? stop() : play());
+  q("mini-transport").onclick = () => (playing ? stop() : play());
+  q("mini-next").onclick = () => q("next").click();
+  q("position").oninput = () => {
+    const resume = playing;
+    stop();
+    render(Number(q("position").value));
+    if (resume) play();
+  };
+  q("gap-speed").onchange = () => {
+    speed = Number(q("gap-speed").value);
+    if (playing) play();
+  };
+  q("offset").oninput = () => {
+    const resume = playing;
+    stop();
+    offset = Number(q("offset").value);
+    active = -1;
+    labelOffset();
+    renderRows();
+    render(elapsed);
+    if (resume) play();
+  };
+  q("offset-back").onclick = () => {
+    q("offset").value = String(Math.max(-30, offset - 0.1));
+    q("offset").dispatchEvent(new Event("input"));
+  };
+  q("offset-forward").onclick = () => {
+    q("offset").value = String(Math.min(30, offset + 0.1));
+    q("offset").dispatchEvent(new Event("input"));
+  };
+  q("clip-back").onclick = () => nudgeSelected(-0.1);
+  q("clip-forward").onclick = () => nudgeSelected(0.1);
+  q("previous").onclick = () =>
+    jump(
+      calls.filter((c) => startOf(c) < elapsed - 0.5).at(-1)
+        ? startOf(calls.filter((c) => startOf(c) < elapsed - 0.5).at(-1))
+        : 0,
+    );
+  q("next").onclick = () =>
+    jump(
+      startOf(
+        calls.find((c) => startOf(c) > elapsed) ?? {
+          start: max(),
+          clip_id: "",
+        },
+      ),
+    );
+  q("spoilers").onchange = () => {
+    reveal = q("spoilers").checked;
+    renderRows();
+    render(elapsed);
+  };
+  q("compare").onchange = () => {
+    q("compare-driver-wrap").hidden = !q("compare").checked;
+    updateComparison();
+  };
+  function updateComparison() {
+    const resume = playing;
+    stop();
+    renderRows();
+    render(elapsed);
+    if (resume) play();
+  }
+  q("compare-driver").onchange = updateComparison;
+  q("moment").onclick = (e) => {
+    if (session?.private) return;
+    const u = new URL(location.href);
+    u.searchParams.set("t", String(elapsed.toFixed(1)));
+    u.searchParams.delete("offset");
+    if (offset) u.searchParams.set("offset", offset.toFixed(1));
+    window.siteCopy(e.currentTarget, u.href);
+  };
+  q("export-corrections").onclick = exportFile;
+  q("import-corrections").onchange = async (e) => {
+    try {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 1024 * 1024)
+        throw Error("Choose a correction file under 1 MB.");
+      const d = JSON.parse(await file.text());
+      if (
+        d.schema_version !== 1 ||
+        d.kind !== "f1radio_timing_corrections" ||
+        d.session_id !== sessionKey() ||
+        !Array.isArray(d.corrections) ||
+        d.corrections.length > session.calls.length ||
+        !Number.isFinite(d.global_offset_seconds ?? 0) ||
+        Math.abs(d.global_offset_seconds ?? 0) > 30
+      )
+        throw Error("Correction file does not match this session.");
+      const map = new Map();
+      for (const c of d.corrections) {
+        const localId = session.calls.find(
+          (call) => fingerprint(call.clip_id) === c.clip_id,
+        )?.clip_id;
+        if (
+          !localId ||
+          map.has(localId) ||
+          !Number.isFinite(c.offset_seconds) ||
+          Math.abs(c.offset_seconds) > 120
+        )
+          throw Error("Clip ID or timing offset is invalid.");
+        map.set(localId, c.offset_seconds);
+      }
+      stop();
+      corrections = map;
+      offset = d.global_offset_seconds ?? 0;
+      q("offset").value = String(offset);
+      labelOffset();
+      active = -1;
+      renderRows();
+      render(elapsed);
+      q("correction-status").textContent =
+        "Loaded " + map.size + " timing correction(s).";
+    } catch (err) {
+      q("correction-status").textContent =
+        err.message || "Could not load corrections";
+    }
+    e.target.value = "";
+  };
+  let swipe = null;
+  q("log").addEventListener("pointerdown", (e) => (swipe = e.clientX));
+  q("log").addEventListener("pointerup", (e) => {
+    if (swipe !== null && Math.abs(e.clientX - swipe) > 70)
+      (e.clientX < swipe ? q("next") : q("previous")).click();
+    swipe = null;
   });
+  addEventListener("radio:stop", stop);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stop();
+  });
+  addEventListener("pagehide", stop);
+  if (window.radioSession?.onChange) window.radioSession.onChange(setSession);
 })();

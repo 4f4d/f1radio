@@ -16,7 +16,8 @@ document.addEventListener("DOMContentLoaded", () => {
   function syncTheme() {
     applyTheme();
     const dark = document.documentElement.dataset.theme === "dark";
-    theme.setAttribute("aria-pressed", String(dark));
+    theme.removeAttribute("aria-pressed");
+    theme.setAttribute("aria-label", dark ? "Dark mode. Switch to light mode" : "Light mode. Switch to dark mode");
     theme.querySelector("span").textContent = dark ? "Dark" : "Light";
     theme.title = dark ? "Switch to light mode" : "Switch to dark mode";
   }
