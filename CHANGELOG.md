@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-30
+
+- Open [Radio Studio](docs/studio.md) on your computer with `f1radio studio`. Use a local timeline or choose a historical session and driver. Audio retrieval is opt-in.
+- Inspect a waveform, trim and reorder calls, edit captions and save a project for later. Export subtitles and edit lists from the browser.
+- Compare drivers in Replay and adjust timing against the race clock. Timing corrections travel separately from recordings.
+- The wheel contains the local web interface. Recordings, speech models and films are excluded.
+
 ## [2.1.0] - 2026-12-29
 
 - Run `f1radio demo` to compare literal and ranked matches, inspect a disputed word and build a two-call subtitle project from five fictional calls. The base package works offline without recordings or models.
