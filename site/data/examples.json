@@ -1,0 +1,1146 @@
+{
+  "literal-save-fuel": {
+    "command": "f1radio search \"save fuel\" --library radio-demo/drafts",
+    "code": "from f1radio import TranscriptStore, search_transcripts\n\nstore = TranscriptStore(\"radio-demo/drafts\")\nfor hit in search_transcripts(\"save fuel\", store=store):\n    print(hit.transcript.entry.driver, hit.text)",
+    "output": "1 match\n  1  2026 Example GP Race  AAA  lap 6  draft  published  0.5–3s  Save fuel into the hairpin.",
+    "python": "AAA Save fuel into the hairpin.",
+    "data": {
+      "schema_version": 1,
+      "kind": "search_results",
+      "hits": [
+        {
+          "schema_version": 1,
+          "kind": "search_hit",
+          "transcript_id": "f1t1_a66bef1640b0a4d531732a970e369802bb2137a0177eea5ffcfda7295fe9c21c",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000068",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "AAA",
+          "driver_number": 7,
+          "lap": 6,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:49+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3,
+          "text": "Save fuel into the hairpin.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null
+        }
+      ]
+    }
+  },
+  "ranked-save-fuel": {
+    "command": "f1radio search \"save fuel\" --semantic --library radio-demo/drafts",
+    "code": "from f1radio import TranscriptStore, ranked_search\n\nstore = TranscriptStore(\"radio-demo/drafts\")\nfor hit in ranked_search(\"save fuel\", store=store):\n    print(hit.transcript.entry.driver, hit.text, round(hit.score, 3))",
+    "output": "Ranking with rules (scores are not probabilities)\n2 matches\n  1  2026 Example GP Race  AAA  lap 6  draft  published  0.5–3s  Save fuel into the hairpin.\n     3.207  fuel_saving, phrase\n  2  2026 Example GP Race  BBB  lap 6  draft  published  0.5–3s  Lift and coast through six.\n     2.000  fuel_saving",
+    "python": "AAA Save fuel into the hairpin. 3.207\nBBB Lift and coast through six. 2.0",
+    "data": {
+      "schema_version": 2,
+      "kind": "ranked_results",
+      "hits": [
+        {
+          "schema_version": 2,
+          "kind": "ranked_hit",
+          "transcript_id": "f1t1_a66bef1640b0a4d531732a970e369802bb2137a0177eea5ffcfda7295fe9c21c",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000068",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "AAA",
+          "driver_number": 7,
+          "lap": 6,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:49+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3.0,
+          "text": "Save fuel into the hairpin.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null,
+          "score": 3.207107,
+          "concepts": [
+            "fuel_saving"
+          ],
+          "reasons": [
+            "fuel_saving",
+            "phrase"
+          ],
+          "highlights": [
+            "Save fuel"
+          ],
+          "backend": "rules"
+        },
+        {
+          "schema_version": 2,
+          "kind": "ranked_hit",
+          "transcript_id": "f1t1_5c316dfec3b70fe0fd1194daab863182d064c7f27d36821d8ac1b03b7ace898c",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000067",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "BBB",
+          "driver_number": 8,
+          "lap": 6,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:44+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3.0,
+          "text": "Lift and coast through six.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null,
+          "score": 2.0,
+          "concepts": [
+            "fuel_saving"
+          ],
+          "reasons": [
+            "fuel_saving"
+          ],
+          "highlights": [
+            "Lift and coast"
+          ],
+          "backend": "rules"
+        }
+      ],
+      "backend": "rules"
+    }
+  },
+  "literal-stay-out": {
+    "command": "f1radio search \"stay out\" --library radio-demo/drafts",
+    "code": "from f1radio import TranscriptStore, search_transcripts\n\nstore = TranscriptStore(\"radio-demo/drafts\")\nfor hit in search_transcripts(\"stay out\", store=store):\n    print(hit.transcript.entry.driver, hit.text)",
+    "output": "2 matches\n  1  2026 Example GP Race  BBB  lap 5  draft  published  0.5–3s  Do not box, stay out.\n  2  2026 Example GP Race  AAA  lap 5  draft  published  0.5–3s  Cancel the stop. Stay out.",
+    "python": "BBB Do not box, stay out.\nAAA Cancel the stop. Stay out.",
+    "data": {
+      "schema_version": 1,
+      "kind": "search_results",
+      "hits": [
+        {
+          "schema_version": 1,
+          "kind": "search_hit",
+          "transcript_id": "f1t1_7823a28683b5eaebd05c9b2031a79601fce2c814a71f576e7fa7b33bd444278b",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000065",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "BBB",
+          "driver_number": 8,
+          "lap": 5,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:06+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3,
+          "text": "Do not box, stay out.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null
+        },
+        {
+          "schema_version": 1,
+          "kind": "search_hit",
+          "transcript_id": "f1t1_2b0ff21ebbb082eb284d6a441cbabec67d897482190adc6df80fb65637e32258",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000066",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "AAA",
+          "driver_number": 7,
+          "lap": 5,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:12+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3,
+          "text": "Cancel the stop. Stay out.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null
+        }
+      ]
+    }
+  },
+  "ranked-stay-out": {
+    "command": "f1radio search \"stay out\" --semantic --library radio-demo/drafts",
+    "code": "from f1radio import TranscriptStore, ranked_search\n\nstore = TranscriptStore(\"radio-demo/drafts\")\nfor hit in ranked_search(\"stay out\", store=store):\n    print(hit.transcript.entry.driver, hit.text, round(hit.score, 3))",
+    "output": "Ranking with rules (scores are not probabilities)\n2 matches\n  1  2026 Example GP Race  BBB  lap 5  draft  published  0.5–3s  Do not box, stay out.\n     3.207  stay_out, phrase\n  2  2026 Example GP Race  AAA  lap 5  draft  published  0.5–3s  Cancel the stop. Stay out.\n     3.207  stay_out, phrase",
+    "python": "BBB Do not box, stay out. 3.207\nAAA Cancel the stop. Stay out. 3.207",
+    "data": {
+      "schema_version": 2,
+      "kind": "ranked_results",
+      "hits": [
+        {
+          "schema_version": 2,
+          "kind": "ranked_hit",
+          "transcript_id": "f1t1_7823a28683b5eaebd05c9b2031a79601fce2c814a71f576e7fa7b33bd444278b",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000065",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "BBB",
+          "driver_number": 8,
+          "lap": 5,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:06+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3.0,
+          "text": "Do not box, stay out.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null,
+          "score": 3.207107,
+          "concepts": [
+            "negative",
+            "stay_out"
+          ],
+          "reasons": [
+            "stay_out",
+            "phrase"
+          ],
+          "highlights": [
+            "Do not box",
+            "stay out"
+          ],
+          "backend": "rules"
+        },
+        {
+          "schema_version": 2,
+          "kind": "ranked_hit",
+          "transcript_id": "f1t1_2b0ff21ebbb082eb284d6a441cbabec67d897482190adc6df80fb65637e32258",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000066",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "AAA",
+          "driver_number": 7,
+          "lap": 5,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:12+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3.0,
+          "text": "Cancel the stop. Stay out.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null,
+          "score": 3.207107,
+          "concepts": [
+            "cancel_stop",
+            "stay_out"
+          ],
+          "reasons": [
+            "stay_out",
+            "phrase"
+          ],
+          "highlights": [
+            "Stay out"
+          ],
+          "backend": "rules"
+        }
+      ],
+      "backend": "rules"
+    }
+  },
+  "literal-box": {
+    "command": "f1radio search \"box\" --library radio-demo/drafts",
+    "code": "from f1radio import TranscriptStore, search_transcripts\n\nstore = TranscriptStore(\"radio-demo/drafts\")\nfor hit in search_transcripts(\"box\", store=store):\n    print(hit.transcript.entry.driver, hit.text)",
+    "output": "2 matches\n  1  2026 Example GP Race  AAA  lap 5  draft  published  0.5–3s  Box this lap.\n  2  2026 Example GP Race  BBB  lap 5  draft  published  0.5–3s  Do not box, stay out.",
+    "python": "AAA Box this lap.\nBBB Do not box, stay out.",
+    "data": {
+      "schema_version": 1,
+      "kind": "search_results",
+      "hits": [
+        {
+          "schema_version": 1,
+          "kind": "search_hit",
+          "transcript_id": "f1t1_0c56d0a6034a2c8b658be3fa3d72107bb543e0c073986e05cfceb3b2f3c0c977",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000064",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "AAA",
+          "driver_number": 7,
+          "lap": 5,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:01+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3,
+          "text": "Box this lap.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null
+        },
+        {
+          "schema_version": 1,
+          "kind": "search_hit",
+          "transcript_id": "f1t1_7823a28683b5eaebd05c9b2031a79601fce2c814a71f576e7fa7b33bd444278b",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000065",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "BBB",
+          "driver_number": 8,
+          "lap": 5,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:06+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3,
+          "text": "Do not box, stay out.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null
+        }
+      ]
+    }
+  },
+  "ranked-box": {
+    "command": "f1radio search \"box\" --semantic --library radio-demo/drafts",
+    "code": "from f1radio import TranscriptStore, ranked_search\n\nstore = TranscriptStore(\"radio-demo/drafts\")\nfor hit in ranked_search(\"box\", store=store):\n    print(hit.transcript.entry.driver, hit.text, round(hit.score, 3))",
+    "output": "Ranking with rules (scores are not probabilities)\n1 match\n  1  2026 Example GP Race  AAA  lap 5  draft  published  0.5–3s  Box this lap.\n     3.500  pit_in, phrase",
+    "python": "AAA Box this lap. 3.5",
+    "data": {
+      "schema_version": 2,
+      "kind": "ranked_results",
+      "hits": [
+        {
+          "schema_version": 2,
+          "kind": "ranked_hit",
+          "transcript_id": "f1t1_0c56d0a6034a2c8b658be3fa3d72107bb543e0c073986e05cfceb3b2f3c0c977",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000064",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "AAA",
+          "driver_number": 7,
+          "lap": 5,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:01+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3.0,
+          "text": "Box this lap.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null,
+          "score": 3.5,
+          "concepts": [
+            "pit_in"
+          ],
+          "reasons": [
+            "pit_in",
+            "phrase"
+          ],
+          "highlights": [
+            "Box"
+          ],
+          "backend": "rules"
+        }
+      ],
+      "backend": "rules"
+    }
+  },
+  "literal-cancel-the-stop": {
+    "command": "f1radio search \"cancel the stop\" --library radio-demo/drafts",
+    "code": "from f1radio import TranscriptStore, search_transcripts\n\nstore = TranscriptStore(\"radio-demo/drafts\")\nfor hit in search_transcripts(\"cancel the stop\", store=store):\n    print(hit.transcript.entry.driver, hit.text)",
+    "output": "1 match\n  1  2026 Example GP Race  AAA  lap 5  draft  published  0.5–3s  Cancel the stop. Stay out.",
+    "python": "AAA Cancel the stop. Stay out.",
+    "data": {
+      "schema_version": 1,
+      "kind": "search_results",
+      "hits": [
+        {
+          "schema_version": 1,
+          "kind": "search_hit",
+          "transcript_id": "f1t1_2b0ff21ebbb082eb284d6a441cbabec67d897482190adc6df80fb65637e32258",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000066",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "AAA",
+          "driver_number": 7,
+          "lap": 5,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:12+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3,
+          "text": "Cancel the stop. Stay out.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null
+        }
+      ]
+    }
+  },
+  "ranked-cancel-the-stop": {
+    "command": "f1radio search \"cancel the stop\" --semantic --library radio-demo/drafts",
+    "code": "from f1radio import TranscriptStore, ranked_search\n\nstore = TranscriptStore(\"radio-demo/drafts\")\nfor hit in ranked_search(\"cancel the stop\", store=store):\n    print(hit.transcript.entry.driver, hit.text, round(hit.score, 3))",
+    "output": "Ranking with rules (scores are not probabilities)\n1 match\n  1  2026 Example GP Race  AAA  lap 5  draft  published  0.5–3s  Cancel the stop. Stay out.\n     3.207  cancel_stop, phrase",
+    "python": "AAA Cancel the stop. Stay out. 3.207",
+    "data": {
+      "schema_version": 2,
+      "kind": "ranked_results",
+      "hits": [
+        {
+          "schema_version": 2,
+          "kind": "ranked_hit",
+          "transcript_id": "f1t1_2b0ff21ebbb082eb284d6a441cbabec67d897482190adc6df80fb65637e32258",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000066",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "AAA",
+          "driver_number": 7,
+          "lap": 5,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:12+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3.0,
+          "text": "Cancel the stop. Stay out.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null,
+          "score": 3.207107,
+          "concepts": [
+            "cancel_stop",
+            "stay_out"
+          ],
+          "reasons": [
+            "cancel_stop",
+            "phrase"
+          ],
+          "highlights": [
+            "Cancel the stop"
+          ],
+          "backend": "rules"
+        }
+      ],
+      "backend": "rules"
+    }
+  },
+  "literal-lift-and-coast": {
+    "command": "f1radio search \"lift and coast\" --library radio-demo/drafts",
+    "code": "from f1radio import TranscriptStore, search_transcripts\n\nstore = TranscriptStore(\"radio-demo/drafts\")\nfor hit in search_transcripts(\"lift and coast\", store=store):\n    print(hit.transcript.entry.driver, hit.text)",
+    "output": "1 match\n  1  2026 Example GP Race  BBB  lap 6  draft  published  0.5–3s  Lift and coast through six.",
+    "python": "BBB Lift and coast through six.",
+    "data": {
+      "schema_version": 1,
+      "kind": "search_results",
+      "hits": [
+        {
+          "schema_version": 1,
+          "kind": "search_hit",
+          "transcript_id": "f1t1_5c316dfec3b70fe0fd1194daab863182d064c7f27d36821d8ac1b03b7ace898c",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000067",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "BBB",
+          "driver_number": 8,
+          "lap": 6,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:44+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3,
+          "text": "Lift and coast through six.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null
+        }
+      ]
+    }
+  },
+  "ranked-lift-and-coast": {
+    "command": "f1radio search \"lift and coast\" --semantic --library radio-demo/drafts",
+    "code": "from f1radio import TranscriptStore, ranked_search\n\nstore = TranscriptStore(\"radio-demo/drafts\")\nfor hit in ranked_search(\"lift and coast\", store=store):\n    print(hit.transcript.entry.driver, hit.text, round(hit.score, 3))",
+    "output": "Ranking with rules (scores are not probabilities)\n2 matches\n  1  2026 Example GP Race  BBB  lap 6  draft  published  0.5–3s  Lift and coast through six.\n     3.207  fuel_saving, phrase\n  2  2026 Example GP Race  AAA  lap 6  draft  published  0.5–3s  Save fuel into the hairpin.\n     2.000  fuel_saving",
+    "python": "BBB Lift and coast through six. 3.207\nAAA Save fuel into the hairpin. 2.0",
+    "data": {
+      "schema_version": 2,
+      "kind": "ranked_results",
+      "hits": [
+        {
+          "schema_version": 2,
+          "kind": "ranked_hit",
+          "transcript_id": "f1t1_5c316dfec3b70fe0fd1194daab863182d064c7f27d36821d8ac1b03b7ace898c",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000067",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "BBB",
+          "driver_number": 8,
+          "lap": 6,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:44+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3.0,
+          "text": "Lift and coast through six.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null,
+          "score": 3.207107,
+          "concepts": [
+            "fuel_saving"
+          ],
+          "reasons": [
+            "fuel_saving",
+            "phrase"
+          ],
+          "highlights": [
+            "Lift and coast"
+          ],
+          "backend": "rules"
+        },
+        {
+          "schema_version": 2,
+          "kind": "ranked_hit",
+          "transcript_id": "f1t1_a66bef1640b0a4d531732a970e369802bb2137a0177eea5ffcfda7295fe9c21c",
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000068",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "driver": "AAA",
+          "driver_number": 7,
+          "lap": 6,
+          "team": "",
+          "reviewed": false,
+          "model": "manual",
+          "language": "en",
+          "marker_utc": "2026-01-01T12:00:49+00:00",
+          "timing_basis": "published",
+          "source_start": 0,
+          "source_end": 5,
+          "start": 0.5,
+          "end": 3.0,
+          "text": "Save fuel into the hairpin.",
+          "event_id": null,
+          "event_utc": null,
+          "offset_seconds": null,
+          "score": 2.0,
+          "concepts": [
+            "fuel_saving"
+          ],
+          "reasons": [
+            "fuel_saving"
+          ],
+          "highlights": [
+            "Save fuel"
+          ],
+          "backend": "rules"
+        }
+      ],
+      "backend": "rules"
+    }
+  },
+  "review": {
+    "command": "f1radio review --uncertain --library radio-demo/drafts",
+    "code": "from f1radio import TranscriptStore, review_queue\n\nstore = TranscriptStore(\"radio-demo/drafts\")\nfor item in review_queue(store):\n    print(item.focus, item.transcript.text)\n    for other in item.alternatives:\n        print(\"  Alternative:\", other.text)",
+    "output": "  1  AAA  2026-01-01T12:00:12Z  published  0.5–3s  [stop]  disagreement, negation, instruction\n     active  draft  manual    f1t1_2b0ff21ebbb082eb284d6a441cbabec67d897482190adc6df80fb65637e32258  Cancel the stop. Stay out.\n     alternative  draft  manual  pass=second demo beam_size=5  f1t1_6bcf4584d03d00ad64fb2a6f9cca42ee9a6e7808d30ab4fdb223868f79e64af3  Cancel the stock. Stay out.\n  2  BBB  2026-01-01T12:00:06Z  published  0.5–3s  [not]  negation, instruction\n     active  draft  manual    f1t1_7823a28683b5eaebd05c9b2031a79601fce2c814a71f576e7fa7b33bd444278b  Do not box, stay out.\n  3  AAA  2026-01-01T12:00:01Z  published  0.5–3s  [Box]  instruction, lap\n     active  draft  manual    f1t1_0c56d0a6034a2c8b658be3fa3d72107bb543e0c073986e05cfceb3b2f3c0c977  Box this lap.\n  4  BBB  2026-01-01T12:00:44Z  published  0.5–3s  [Lift]  instruction, number\n     active  draft  manual    f1t1_5c316dfec3b70fe0fd1194daab863182d064c7f27d36821d8ac1b03b7ace898c  Lift and coast through six.\n  5  AAA  2026-01-01T12:00:49Z  published  0.5–3s  [Save]  instruction\n     active  draft  manual    f1t1_a66bef1640b0a4d531732a970e369802bb2137a0177eea5ffcfda7295fe9c21c  Save fuel into the hairpin.",
+    "python": "stop Cancel the stop. Stay out.\n  Alternative: Cancel the stock. Stay out.\nnot Do not box, stay out.\nBox Box this lap.\nLift Lift and coast through six.\nSave Save fuel into the hairpin.",
+    "data": {
+      "schema_version": 2,
+      "kind": "review_queue",
+      "items": [
+        {
+          "schema_version": 2,
+          "kind": "review_item",
+          "transcript": {
+            "schema_version": 1,
+            "kind": "transcript",
+            "transcript_id": "f1t1_2b0ff21ebbb082eb284d6a441cbabec67d897482190adc6df80fb65637e32258",
+            "entry": {
+              "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000066",
+              "year": 2026,
+              "race": "Example GP",
+              "session_type": "Race",
+              "session_key": null,
+              "archive_key": null,
+              "driver": "AAA",
+              "driver_number": 7,
+              "date": "2026-01-01T12:00:12Z",
+              "timing_basis": "published",
+              "note": "",
+              "tags": [],
+              "favourite": false,
+              "segment": null,
+              "trim": null,
+              "sha256": "00000000000000000000000000000000000000000000000000000000000000ca",
+              "duration_seconds": 5
+            },
+            "start": 0,
+            "end": 5,
+            "model": "manual",
+            "language": "en",
+            "backend": "manual",
+            "settings": "",
+            "flags": [],
+            "lap": 5,
+            "team": "",
+            "draft": [
+              {
+                "start": 0.5,
+                "end": 3,
+                "text": "Cancel the stop. Stay out."
+              }
+            ],
+            "reviewed": false,
+            "revision": null
+          },
+          "alternatives": [
+            {
+              "schema_version": 1,
+              "kind": "transcript",
+              "transcript_id": "f1t1_6bcf4584d03d00ad64fb2a6f9cca42ee9a6e7808d30ab4fdb223868f79e64af3",
+              "entry": {
+                "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000066",
+                "year": 2026,
+                "race": "Example GP",
+                "session_type": "Race",
+                "session_key": null,
+                "archive_key": null,
+                "driver": "AAA",
+                "driver_number": 7,
+                "date": "2026-01-01T12:00:12Z",
+                "timing_basis": "published",
+                "note": "",
+                "tags": [],
+                "favourite": false,
+                "segment": null,
+                "trim": null,
+                "sha256": "00000000000000000000000000000000000000000000000000000000000000ca",
+                "duration_seconds": 5
+              },
+              "start": 0,
+              "end": 5,
+              "model": "manual",
+              "language": "en",
+              "backend": "manual",
+              "settings": "pass=second demo beam_size=5",
+              "flags": [],
+              "lap": 5,
+              "team": "",
+              "draft": [
+                {
+                  "start": 0.5,
+                  "end": 3,
+                  "text": "Cancel the stock. Stay out."
+                }
+              ],
+              "reviewed": false,
+              "revision": null
+            }
+          ],
+          "reasons": [
+            "disagreement",
+            "negation",
+            "instruction"
+          ],
+          "start": 0.5,
+          "end": 3,
+          "focus": "stop"
+        },
+        {
+          "schema_version": 2,
+          "kind": "review_item",
+          "transcript": {
+            "schema_version": 1,
+            "kind": "transcript",
+            "transcript_id": "f1t1_7823a28683b5eaebd05c9b2031a79601fce2c814a71f576e7fa7b33bd444278b",
+            "entry": {
+              "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000065",
+              "year": 2026,
+              "race": "Example GP",
+              "session_type": "Race",
+              "session_key": null,
+              "archive_key": null,
+              "driver": "BBB",
+              "driver_number": 8,
+              "date": "2026-01-01T12:00:06Z",
+              "timing_basis": "published",
+              "note": "",
+              "tags": [],
+              "favourite": false,
+              "segment": null,
+              "trim": null,
+              "sha256": "00000000000000000000000000000000000000000000000000000000000000c9",
+              "duration_seconds": 5
+            },
+            "start": 0,
+            "end": 5,
+            "model": "manual",
+            "language": "en",
+            "backend": "manual",
+            "settings": "",
+            "flags": [],
+            "lap": 5,
+            "team": "",
+            "draft": [
+              {
+                "start": 0.5,
+                "end": 3,
+                "text": "Do not box, stay out."
+              }
+            ],
+            "reviewed": false,
+            "revision": null
+          },
+          "alternatives": [],
+          "reasons": [
+            "negation",
+            "instruction"
+          ],
+          "start": 0.5,
+          "end": 3,
+          "focus": "not"
+        },
+        {
+          "schema_version": 2,
+          "kind": "review_item",
+          "transcript": {
+            "schema_version": 1,
+            "kind": "transcript",
+            "transcript_id": "f1t1_0c56d0a6034a2c8b658be3fa3d72107bb543e0c073986e05cfceb3b2f3c0c977",
+            "entry": {
+              "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000064",
+              "year": 2026,
+              "race": "Example GP",
+              "session_type": "Race",
+              "session_key": null,
+              "archive_key": null,
+              "driver": "AAA",
+              "driver_number": 7,
+              "date": "2026-01-01T12:00:01Z",
+              "timing_basis": "published",
+              "note": "",
+              "tags": [],
+              "favourite": false,
+              "segment": null,
+              "trim": null,
+              "sha256": "00000000000000000000000000000000000000000000000000000000000000c8",
+              "duration_seconds": 5
+            },
+            "start": 0,
+            "end": 5,
+            "model": "manual",
+            "language": "en",
+            "backend": "manual",
+            "settings": "",
+            "flags": [],
+            "lap": 5,
+            "team": "",
+            "draft": [
+              {
+                "start": 0.5,
+                "end": 3,
+                "text": "Box this lap."
+              }
+            ],
+            "reviewed": false,
+            "revision": null
+          },
+          "alternatives": [],
+          "reasons": [
+            "instruction",
+            "lap"
+          ],
+          "start": 0.5,
+          "end": 3,
+          "focus": "Box"
+        },
+        {
+          "schema_version": 2,
+          "kind": "review_item",
+          "transcript": {
+            "schema_version": 1,
+            "kind": "transcript",
+            "transcript_id": "f1t1_5c316dfec3b70fe0fd1194daab863182d064c7f27d36821d8ac1b03b7ace898c",
+            "entry": {
+              "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000067",
+              "year": 2026,
+              "race": "Example GP",
+              "session_type": "Race",
+              "session_key": null,
+              "archive_key": null,
+              "driver": "BBB",
+              "driver_number": 8,
+              "date": "2026-01-01T12:00:44Z",
+              "timing_basis": "published",
+              "note": "",
+              "tags": [],
+              "favourite": false,
+              "segment": null,
+              "trim": null,
+              "sha256": "00000000000000000000000000000000000000000000000000000000000000cb",
+              "duration_seconds": 5
+            },
+            "start": 0,
+            "end": 5,
+            "model": "manual",
+            "language": "en",
+            "backend": "manual",
+            "settings": "",
+            "flags": [],
+            "lap": 6,
+            "team": "",
+            "draft": [
+              {
+                "start": 0.5,
+                "end": 3,
+                "text": "Lift and coast through six."
+              }
+            ],
+            "reviewed": false,
+            "revision": null
+          },
+          "alternatives": [],
+          "reasons": [
+            "instruction",
+            "number"
+          ],
+          "start": 0.5,
+          "end": 3,
+          "focus": "Lift"
+        },
+        {
+          "schema_version": 2,
+          "kind": "review_item",
+          "transcript": {
+            "schema_version": 1,
+            "kind": "transcript",
+            "transcript_id": "f1t1_a66bef1640b0a4d531732a970e369802bb2137a0177eea5ffcfda7295fe9c21c",
+            "entry": {
+              "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000068",
+              "year": 2026,
+              "race": "Example GP",
+              "session_type": "Race",
+              "session_key": null,
+              "archive_key": null,
+              "driver": "AAA",
+              "driver_number": 7,
+              "date": "2026-01-01T12:00:49Z",
+              "timing_basis": "published",
+              "note": "",
+              "tags": [],
+              "favourite": false,
+              "segment": null,
+              "trim": null,
+              "sha256": "00000000000000000000000000000000000000000000000000000000000000cc",
+              "duration_seconds": 5
+            },
+            "start": 0,
+            "end": 5,
+            "model": "manual",
+            "language": "en",
+            "backend": "manual",
+            "settings": "",
+            "flags": [],
+            "lap": 6,
+            "team": "",
+            "draft": [
+              {
+                "start": 0.5,
+                "end": 3,
+                "text": "Save fuel into the hairpin."
+              }
+            ],
+            "reviewed": false,
+            "revision": null
+          },
+          "alternatives": [],
+          "reasons": [
+            "instruction"
+          ],
+          "start": 0.5,
+          "end": 3,
+          "focus": "Save"
+        }
+      ]
+    }
+  },
+  "groups": {
+    "command": "f1radio conversations --library radio-demo/drafts",
+    "code": "from f1radio import TranscriptStore, radio_conversations\n\nstore = TranscriptStore(\"radio-demo/drafts\")\nfor i, group in enumerate(radio_conversations(store=store), 1):\n    for call in group.transcripts:\n        print(i, call.entry.driver, call.text)",
+    "output": "2 conversations\n  1  2026 Example GP Race  published\n    2026-01-01T12:00:01+00:00  AAA  draft  pit_in  Box this lap.\n    2026-01-01T12:00:06+00:00  BBB  draft  negative, stay_out  Do not box, stay out.\n    2026-01-01T12:00:12+00:00  AAA  draft  cancel_stop, stay_out  Cancel the stop. Stay out.\n  2  2026 Example GP Race  published\n    2026-01-01T12:00:44+00:00  BBB  draft  fuel_saving  Lift and coast through six.\n    2026-01-01T12:00:49+00:00  AAA  draft  fuel_saving  Save fuel into the hairpin.",
+    "python": "1 AAA Box this lap.\n1 BBB Do not box, stay out.\n1 AAA Cancel the stop. Stay out.\n2 BBB Lift and coast through six.\n2 AAA Save fuel into the hairpin.",
+    "data": {
+      "schema_version": 2,
+      "kind": "conversations",
+      "conversations": [
+        {
+          "schema_version": 2,
+          "kind": "conversation",
+          "marker_utc": "2026-01-01T12:00:01+00:00",
+          "timing_basis": "published",
+          "concepts": [
+            "pit_in",
+            "negative",
+            "stay_out",
+            "cancel_stop"
+          ],
+          "calls": [
+            {
+              "transcript_id": "f1t1_0c56d0a6034a2c8b658be3fa3d72107bb543e0c073986e05cfceb3b2f3c0c977",
+              "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000064",
+              "year": 2026,
+              "race": "Example GP",
+              "session_type": "Race",
+              "driver": "AAA",
+              "driver_number": 7,
+              "lap": 5,
+              "team": "",
+              "reviewed": false,
+              "marker_utc": "2026-01-01T12:00:01+00:00",
+              "timing_basis": "published",
+              "source_start": 0,
+              "source_end": 5,
+              "text": "Box this lap.",
+              "concepts": [
+                "pit_in"
+              ],
+              "events": [],
+              "context": null
+            },
+            {
+              "transcript_id": "f1t1_7823a28683b5eaebd05c9b2031a79601fce2c814a71f576e7fa7b33bd444278b",
+              "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000065",
+              "year": 2026,
+              "race": "Example GP",
+              "session_type": "Race",
+              "driver": "BBB",
+              "driver_number": 8,
+              "lap": 5,
+              "team": "",
+              "reviewed": false,
+              "marker_utc": "2026-01-01T12:00:06+00:00",
+              "timing_basis": "published",
+              "source_start": 0,
+              "source_end": 5,
+              "text": "Do not box, stay out.",
+              "concepts": [
+                "negative",
+                "stay_out"
+              ],
+              "events": [],
+              "context": null
+            },
+            {
+              "transcript_id": "f1t1_2b0ff21ebbb082eb284d6a441cbabec67d897482190adc6df80fb65637e32258",
+              "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000066",
+              "year": 2026,
+              "race": "Example GP",
+              "session_type": "Race",
+              "driver": "AAA",
+              "driver_number": 7,
+              "lap": 5,
+              "team": "",
+              "reviewed": false,
+              "marker_utc": "2026-01-01T12:00:12+00:00",
+              "timing_basis": "published",
+              "source_start": 0,
+              "source_end": 5,
+              "text": "Cancel the stop. Stay out.",
+              "concepts": [
+                "cancel_stop",
+                "stay_out"
+              ],
+              "events": [],
+              "context": null
+            }
+          ]
+        },
+        {
+          "schema_version": 2,
+          "kind": "conversation",
+          "marker_utc": "2026-01-01T12:00:44+00:00",
+          "timing_basis": "published",
+          "concepts": [
+            "fuel_saving"
+          ],
+          "calls": [
+            {
+              "transcript_id": "f1t1_5c316dfec3b70fe0fd1194daab863182d064c7f27d36821d8ac1b03b7ace898c",
+              "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000067",
+              "year": 2026,
+              "race": "Example GP",
+              "session_type": "Race",
+              "driver": "BBB",
+              "driver_number": 8,
+              "lap": 6,
+              "team": "",
+              "reviewed": false,
+              "marker_utc": "2026-01-01T12:00:44+00:00",
+              "timing_basis": "published",
+              "source_start": 0,
+              "source_end": 5,
+              "text": "Lift and coast through six.",
+              "concepts": [
+                "fuel_saving"
+              ],
+              "events": [],
+              "context": null
+            },
+            {
+              "transcript_id": "f1t1_a66bef1640b0a4d531732a970e369802bb2137a0177eea5ffcfda7295fe9c21c",
+              "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000068",
+              "year": 2026,
+              "race": "Example GP",
+              "session_type": "Race",
+              "driver": "AAA",
+              "driver_number": 7,
+              "lap": 6,
+              "team": "",
+              "reviewed": false,
+              "marker_utc": "2026-01-01T12:00:49+00:00",
+              "timing_basis": "published",
+              "source_start": 0,
+              "source_end": 5,
+              "text": "Save fuel into the hairpin.",
+              "concepts": [
+                "fuel_saving"
+              ],
+              "events": [],
+              "context": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "project": {
+    "command": "f1radio project inspect radio-demo/fuel.json",
+    "code": "from f1radio import Project, edit_list\n\nproject = Project.from_file(\"radio-demo/fuel.json\")\nfor row in edit_list(project)[\"entries\"]:\n    print(row[\"driver\"], row[\"timeline_start\"], row[\"timeline_end\"])",
+    "output": "Fuel saving | 2 picks\n  1  Example GP  Race  2026-01-01T12:00:44Z  BBB  published  0.5–3s\n  2  Example GP  Race  2026-01-01T12:00:49Z  AAA  published  0.5–3s",
+    "python": "BBB 0.0 2.5\nAAA 2.5 5.0",
+    "data": {
+      "schema_version": 1,
+      "kind": "project",
+      "title": "Fuel saving",
+      "entries": [
+        {
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000067",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "session_key": null,
+          "archive_key": null,
+          "driver": "BBB",
+          "driver_number": 8,
+          "date": "2026-01-01T12:00:44Z",
+          "timing_basis": "published",
+          "note": "",
+          "tags": [],
+          "favourite": false,
+          "segment": null,
+          "trim": {
+            "start_seconds": 0.5,
+            "end_seconds": 3.0
+          },
+          "sha256": "00000000000000000000000000000000000000000000000000000000000000cb",
+          "duration_seconds": 5
+        },
+        {
+          "clip_id": "f1r1_0000000000000000000000000000000000000000000000000000000000000068",
+          "year": 2026,
+          "race": "Example GP",
+          "session_type": "Race",
+          "session_key": null,
+          "archive_key": null,
+          "driver": "AAA",
+          "driver_number": 7,
+          "date": "2026-01-01T12:00:49Z",
+          "timing_basis": "published",
+          "note": "",
+          "tags": [],
+          "favourite": false,
+          "segment": null,
+          "trim": {
+            "start_seconds": 0.5,
+            "end_seconds": 3.0
+          },
+          "sha256": "00000000000000000000000000000000000000000000000000000000000000cc",
+          "duration_seconds": 5
+        }
+      ]
+    }
+  }
+}

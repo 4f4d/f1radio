@@ -1,0 +1,59 @@
+#replay { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap: 4%; align-items: start }
+.map { color-scheme: dark; background: #10171c; color: #f6f9f8; padding: clamp(16px,2vw,28px); border-radius: 7px; --focus: #98cdff }
+.track-head, .controls, .feed h2, .feed .links { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.track-head samp, .feed h2 span { font-size: 15px; font-weight: 510; font-variant-numeric: tabular-nums; letter-spacing: 0 }
+.track-head samp, .controls samp { color: #bfd1d7 }
+.track { display: block; width: 100%; margin: 10px 0 }
+#broadcast { min-height: 3em; display: grid; align-items: center; font-weight: 540; color: var(--mint); text-wrap: balance; text-align: center; font-size: clamp(16px,1.38vw,20px); line-height: 1.36 }
+.rail { position: relative; margin: 8px 0 }
+#position { display: block; cursor: pointer; position: relative; margin: 0; width: 100%; height: 44px; accent-color: var(--salmon) }
+#points { position: absolute; inset: 5px 8px }
+#points i { position: absolute; top: 0; width: 2px; height: 9px; background: var(--mint) }
+.controls { gap: 4px; flex-wrap: wrap }
+.controls #transport { min-width: 88px; color: #10171c; background: var(--mint) }
+.controls button { min-height: 44px; min-width: 44px }
+.controls button:hover { background: #273941; border-radius: 4px }
+.controls label { min-height: 44px; margin-left: auto; font-size: 15px; display: inline-flex; align-items: center; cursor: pointer; gap: 9px }
+.controls input { width: 17px; height: 17px; margin: 0; accent-color: var(--mint) }
+.controls samp { font-size: 14px; margin-left: 6px }
+.feed h2 { padding-block: 4px 15px }
+.feed h2 span, .fine, .sync p { color: var(--muted) }
+.feed ol { list-style: none; padding: 0; margin: 0 0 12px; border-bottom: 1px solid var(--rule) }
+.feed li { border-top: 1px solid var(--rule) }
+.feed li button { display: grid; grid-template-columns: 9ch 1fr; width: 100%; padding: 10px; align-items: baseline; justify-items: start; text-align: left; gap: 8px; min-height: 66px; font-size: 16px; line-height: 1.4 }
+.feed li button:hover { background: var(--tint) }
+.feed li time { font: 14px/1.5 ui-monospace, monospace; color: var(--muted) }
+.feed button[aria-current] { background: var(--panel); box-shadow: inset 3px 0 var(--orange); font-weight: 600 }
+.feed button[aria-current] time { color: var(--link) }
+.feed li:has([aria-current]) ~ li { color: var(--muted) }
+.feed .links { font-size: 15px; font-weight: 570 }
+.feed .links button { text-decoration: underline; text-underline-offset: .22em; min-height: 44px }
+.fine { margin-top: 18px; font-size: 15px; max-width: 80ch }
+.sync { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); gap: 5%; margin-top: 42px; padding-top: 32px; border-top: 1px solid var(--rule) }
+.sync p { margin-top: 14px }
+.recipe { background: var(--panel); border-radius: 6px; padding: 20px; align-self: start }
+.recipe code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 20px }
+.recipe button { background: var(--paper) }
+@media(max-width:1050px) {
+  #replay { gap: 3%; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) }
+  .controls label { flex-basis: 100% }
+  .feed li button { font-size: 15px; padding: 9px 6px 9px 10px }
+}
+@media(max-width:800px) {
+  #replay, .sync { grid-template-columns: minmax(0,1fr); gap: 26px }
+  .feed li button { min-height: 58px }
+  .track-head samp { font-size: 14px }
+  .map { padding-bottom: 8px }
+  .controls { gap: 0 }
+  .controls #transport { min-width: 76px; padding-inline: 10px }
+  .controls samp { font-size: 13px; margin: 0 }
+  #broadcast { min-height: 4.1em }
+  .track text { font-size: 22px }
+}
+@media(max-width:370px) {
+  .track-head samp { font-size: 12px }
+  .controls samp { font-size: 12px }
+  .controls #transport { min-width: 66px; padding-inline: 6px }
+  .feed .links { font-size: 14px }
+  .map { padding-inline: 12px }
+}

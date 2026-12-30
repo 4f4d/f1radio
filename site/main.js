@@ -226,7 +226,29 @@ function showResults() {
   document.querySelector("#result-count").textContent = rows.length === 1 ? "1 match" : rows.length + " matches";
   renderCalls(results, rows);
 }
-filters.addEventListener("change", showResults);
+const shareSearch = document.querySelector("#share-search");
+const options = new URLSearchParams(location.search);
+for (const option of filters.querySelectorAll("input")) {
+  if (options.get(option.name) === option.value) option.checked = true;
+}
+function searchLink() {
+  const url = new URL(location.pathname, location.origin);
+  for (const input of filters.querySelectorAll("input:checked")) url.searchParams.set(input.name, input.value);
+  return url;
+}
+filters.addEventListener("change", () => {
+  showResults();
+  shareSearch.removeAttribute("data-success");
+  const url = searchLink();
+  url.hash = "demo";
+  history.replaceState(null, "", url);
+});
+shareSearch.addEventListener("click", () => {
+  const url = searchLink();
+  url.hash = "demo";
+  window.siteCopy(shareSearch, url.href);
+});
+shareSearch.hidden = false;
 filters.hidden = false;
 showResults();
 
@@ -334,6 +356,7 @@ function playFilm(start) {
   setPlayback(false);
   preview.hidden = true;
   player.hidden = false;
+  player.open = true;
   film.currentTime = start;
   film.play().catch(() => {
     // Keep the native controls available if playback needs another gesture.
@@ -344,6 +367,8 @@ function playFilm(start) {
 
 function hideFilm() {
   film.pause();
+  if (player.matches(":modal")) resizePlayer(false);
+  player.close();
   player.hidden = true;
   updateChapter();
   preview.hidden = false;
@@ -360,7 +385,73 @@ for (const cue of cues) {
 }
 chapters.hidden = false;
 film.addEventListener("timeupdate", updateChapter);
-player.querySelector("button").addEventListener("click", hideFilm);
+const expand = player.querySelector(".expand");
+const transcript = player.querySelector(".read-film");
+const spoken = document.querySelector("#spoken");
+const track = film.querySelector("track");
+const captions = track.track;
+
+function renderTranscript() {
+  if (!captions.cues?.length || spoken.querySelector("button")) return;
+  const lines = Array.from(captions.cues, cue => {
+    const button = document.createElement("button");
+    button.type = "button";
+    const stamp = document.createElement("time");
+    stamp.textContent = "0:" + String(Math.floor(cue.startTime)).padStart(2, "0");
+    button.append(stamp, cue.text.replace(/\s+/g, " "));
+    button.addEventListener("click", () => {
+      film.currentTime = cue.startTime;
+      film.play().catch(() => {});
+    });
+    return button;
+  });
+  spoken.replaceChildren(...lines);
+  function highlight() {
+    const current = Array.from(captions.cues || []).indexOf(captions.activeCues?.[0]);
+    spoken.querySelector("[aria-current]")?.removeAttribute("aria-current");
+    const line = lines[current];
+    if (!line) return;
+    line.setAttribute("aria-current", "true");
+    if (!spoken.hidden && !spoken.matches(":focus-within,:hover")) {
+      spoken.scrollTop = line.offsetTop - spoken.clientHeight / 3;
+    }
+  }
+  captions.addEventListener("cuechange", highlight);
+  highlight();
+}
+track.addEventListener("load", renderTranscript);
+function setTranscript(open) {
+  spoken.hidden = !open;
+  transcript.setAttribute("aria-expanded", String(open));
+  if (!open) return;
+  if (captions.mode === "disabled") captions.mode = "hidden";
+  renderTranscript();
+  spoken.querySelector("[aria-current]")?.scrollIntoView({block: "nearest"});
+}
+function resizePlayer(enlarge) {
+  if (enlarge) {
+    player.close();
+    player.showModal();
+  } else {
+    setTranscript(false);
+    player.close();
+    player.open = true;
+  }
+  expand.title = enlarge ? "Shrink video" : "Expand video";
+  expand.setAttribute("aria-label", expand.title);
+  expand.focus({preventScroll: true});
+}
+expand.addEventListener("click", () => resizePlayer(!player.matches(":modal")));
+transcript.addEventListener("click", () => {
+  if (!player.matches(":modal")) resizePlayer(true);
+  setTranscript(spoken.hidden);
+  transcript.focus({preventScroll: true});
+});
+player.querySelector(".close-film").addEventListener("click", hideFilm);
+player.addEventListener("cancel", event => {
+  event.preventDefault();
+  resizePlayer(false);
+});
 cinema.addEventListener("keydown", event => {
-  if (event.key === "Escape" && !player.hidden && !document.fullscreenElement) hideFilm();
+  if (event.key === "Escape" && !player.hidden && !player.matches(":modal") && !document.fullscreenElement) hideFilm();
 });
