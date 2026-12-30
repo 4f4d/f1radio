@@ -9,6 +9,65 @@
     return {link, section, text: section.textContent.toLowerCase()};
   });
 
+  const index = document.querySelector(".doc-index nav");
+  const sidebar = index.parentElement;
+  const stickyBar = matchMedia("(max-width: 760px) and (min-height: 491px)");
+  new ResizeObserver(() => {
+    sidebar.parentElement.style.setProperty("--index-height", sidebar.offsetHeight + "px");
+    scheduleActive();
+  }).observe(sidebar);
+  const visibleTopics = () => topics.filter(({link}) => !link.hidden);
+
+  function setActive(topic, reveal = false) {
+    for (const item of topics) {
+      const active = item === topic;
+      item.link.classList.toggle("is-active", active);
+      if (active) item.link.setAttribute("aria-current", "location");
+      else item.link.removeAttribute("aria-current");
+    }
+    if (topic && reveal) keepTopicVisible(topic.link);
+  }
+
+  function keepTopicVisible(link) {
+    const narrow = matchMedia("(max-width: 760px)").matches;
+    const navBounds = index.getBoundingClientRect();
+    const linkBounds = link.getBoundingClientRect();
+    if (narrow) {
+      if (linkBounds.left < navBounds.left) index.scrollLeft -= navBounds.left - linkBounds.left;
+      else if (linkBounds.right > navBounds.right) index.scrollLeft += linkBounds.right - navBounds.right;
+      return;
+    }
+    const bounds = sidebar.getBoundingClientRect();
+    const inset = 12;
+    if (linkBounds.top < bounds.top + inset) sidebar.scrollTop -= bounds.top + inset - linkBounds.top;
+    else if (linkBounds.bottom > bounds.bottom - inset) sidebar.scrollTop += linkBounds.bottom - bounds.bottom + inset;
+  }
+
+  function updateActive() {
+    const shown = visibleTopics();
+    if (!shown.length) return;
+    const documentEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 3;
+    if (documentEnd) {
+      setActive(shown.at(-1), true);
+      return;
+    }
+    const marker = window.scrollY + (stickyBar.matches ? sidebar.offsetHeight + 40 : Math.min(150, window.innerHeight * 0.24));
+    let current = shown[0];
+    for (const item of shown) {
+      if (item.section.getBoundingClientRect().top + window.scrollY <= marker) current = item;
+    }
+    setActive(current, true);
+  }
+
+  let scrollFrame = 0;
+  function scheduleActive() {
+    if (scrollFrame) return;
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = 0;
+      updateActive();
+    });
+  }
+
   function filter() {
     const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
     let count = 0;
@@ -18,6 +77,7 @@
     }
     empty.hidden = count > 0;
     status.textContent = count + (count === 1 ? " topic" : " topics");
+    updateActive();
   }
 
   function updateQuery() {
@@ -45,6 +105,7 @@
       filter();
       target.section.scrollIntoView();
     }
+    requestAnimationFrame(updateActive);
   }
 
   function focusSearch() {
@@ -80,7 +141,14 @@
       else first.link.focus();
     }
   });
-  document.querySelector(".doc-index nav").addEventListener("keydown", event => {
+  window.addEventListener("scroll", scheduleActive, {passive: true});
+  window.addEventListener("resize", scheduleActive, {passive: true});
+  index.addEventListener("click", event => {
+    const link = event.target.closest("a");
+    const topic = topics.find(item => item.link === link);
+    if (topic) setActive(topic, true);
+  });
+  index.addEventListener("keydown", event => {
     if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
     event.preventDefault();
     const links = topics.map(topic => topic.link).filter(link => !link.hidden);

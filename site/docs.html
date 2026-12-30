@@ -8,13 +8,13 @@
   <meta name="theme-color" content="#f8f8f6">
   <link rel="canonical" href="https://4f4d.github.io/f1radio/docs.html">
   <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
-  <script src="theme.js?v=2"></script>
+  <script src="theme.js?v=220"></script>
   <link rel="stylesheet" href="assets/font.css?v=public-sans">
-  <link rel="stylesheet" href="style.css?v=interactive-1">
-  <link rel="stylesheet" href="app.css">
-  <link rel="stylesheet" href="docs.css">
-  <script defer src="app.js"></script>
-  <script defer src="docs.js"></script>
+  <link rel="stylesheet" href="style.css?v=220">
+  <link rel="stylesheet" href="app.css?v=220">
+  <link rel="stylesheet" href="docs.css?v=220">
+  <script defer src="app.js?v=220"></script>
+  <script defer src="docs.js?v=220"></script>
 </head>
 <body class="reference">
 <a class="skip" href="#main">Skip to content</a>
@@ -43,7 +43,7 @@
 </header>
 <main class="shell" id="main">
   <h1>Documentation</h1>
-  <p class="intro">Start with five fictional calls, then try your own recordings.</p>
+  <p class="intro">Start with five fictional calls, then try your own recordings or open the local Studio.</p>
   <div class="doc-layout">
     <div class="doc-index">
       <div id="doc-filter" hidden>
@@ -55,6 +55,7 @@
         <a href="#installation">Installation</a>
         <a href="#demo">Search the offline demo</a>
         <a href="#sessions">Look up a session</a>
+        <a href="#studio">Local Radio Studio</a>
         <a href="#transcription">Transcribe and review</a>
         <a href="#subtitles">Export subtitles</a>
         <a href="#replay">Synchronize a replay</a>
@@ -102,6 +103,21 @@ f1radio info 2025 Australia Race --source merged</code></pre>
           <a href="coverage.html">Explore coverage</a>
           <a href="https://github.com/4f4d/f1radio/blob/main/docs/availability.md">Provider availability</a>
           <a href="https://github.com/4f4d/f1radio/blob/main/docs/cache-import.md">Import a cache</a>
+        </div>
+      </section>
+      <section id="studio" tabindex="-1">
+        <h2><a href="#studio">Local Radio Studio</a></h2>
+        <p>Run Studio on your computer to search and edit session audio alongside Replay. Install the free f1radio package, then run the following commands.</p>
+        <pre><code>python -m pip install f1radio
+f1radio studio</code></pre>
+        <p>Open one or more audio files in the local page to import recordings you already have. They stay in your browser and are not uploaded.</p>
+        <p>To retrieve and cache a session’s recordings, name the race, driver and source and explicitly add <code>--download-audio</code>. This action sends requests to the selected provider and saves audio in your local f1radio cache.</p>
+        <pre><code>f1radio studio --year 2025 --race Australia --driver NOR --source merged --download-audio</code></pre>
+        <p>Radio listings and playback depend on the selected source. Check provider terms before use or sharing. Imported files and local transcripts stay on your device.</p>
+        <div class="more-docs">
+          <a href="studio.html">Open the web Studio</a>
+          <a href="replay.html">Open Replay</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/local-recordings.md">Attach local recordings</a>
         </div>
       </section>
       <section id="transcription" tabindex="-1">

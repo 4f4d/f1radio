@@ -67,3 +67,8 @@
   .time-list :is(th,td) { padding: 9px 3px; font-size: 14px }
   .coverage .race { padding: 20px }
 }
+.race-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; margin-top: 10px }
+.race-actions #season-summary { flex: 1 1 28rem; margin: 0 }
+.race-actions a { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 600 }
+.race-actions a:hover { color: var(--link) }
+#counts button { min-height: 44px }
