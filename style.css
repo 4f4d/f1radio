@@ -214,15 +214,21 @@ h2 { font-size: clamp(32px,2.8vw,44px); letter-spacing: -.034em; line-height: 1.
 .sample > .variants, .sample > #why { margin: 16px 0 4px }
 .sample p:not(.annotation) { font-size: 16px }
 .chooser { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; font-weight: 580 }
-.package-field { width: min(100%,25rem); position: relative; display: grid; min-width: 0 }
-.package-field svg { width: 18px; height: 18px; position: absolute; inset: 0 14px 0 auto; margin: auto; color: var(--muted); pointer-events: none }
-.package-field select:open + svg { transform: rotate(180deg) }
-.chooser select {
+.package-field { width: min(100%,25rem) }
+.select-field { position: relative; display: grid; grid-template-columns: minmax(0,1fr); min-width: 0 }
+.select-field svg { width: 18px; height: 18px; position: absolute; inset: 0 14px 0 auto; margin: auto; color: var(--muted); pointer-events: none }
+.select-field select:open + svg { transform: rotate(180deg) }
+.select-field select {
   appearance: none;
+  display: flex;
+  align-items: center;
   width: 100%;
   min-width: 0;
   min-height: 44px;
   padding: 10px 44px 10px 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
   font-size: 16px;
   font-weight: 480;
   color: var(--ink);
@@ -230,50 +236,62 @@ h2 { font-size: clamp(32px,2.8vw,44px); letter-spacing: -.034em; line-height: 1.
   border: 1px solid var(--muted);
   border-radius: 6px;
 }
-.chooser select:hover { background-color: var(--panel); border-color: var(--ink) }
+.select-field select:disabled { cursor: default; opacity: .78 }
+.select-field select:enabled:hover { background-color: var(--panel); border-color: var(--ink) }
 
-@supports (appearance: base-select) and selector(::picker(select)) {
-  .chooser select, .chooser select::picker(select) { appearance: base-select }
-  .chooser select::picker-icon { display: none }
-  .chooser select:open { border-color: var(--link) }
-  .chooser select::picker(select) {
-    box-sizing: border-box;
-    margin-block: 5px;
-    padding: 4px;
-    width: anchor-size(width);
-    max-width: calc(100vw - 24px);
-    max-height: min(65dvh, 26rem);
-    overflow: auto;
-    background: var(--paper);
-    color: var(--ink);
-    border: 1px solid var(--rule);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px #0002;
+@media (hover: hover) and (pointer: fine) {
+  @supports (appearance: base-select) and selector(::picker(select)) {
+    .select-field select, .select-field select::picker(select) { appearance: base-select }
+    .select-field select::picker-icon { display: none }
+    .select-field select:open { border-color: var(--link) }
+    .select-field select::picker(select) {
+      box-sizing: border-box;
+      margin-block: 5px;
+      padding: 4px;
+      width: anchor-size(width);
+      max-width: calc(100vw - 24px);
+      max-height: min(55dvh, 24rem);
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      overflow: auto;
+      background: var(--paper);
+      color: var(--ink);
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      box-shadow: 0 8px 24px #0002;
+    }
+    .select-field option {
+      font-weight: 480;
+      line-height: 1.35;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px 8px;
+      padding: 8px;
+      min-height: 44px;
+      border-radius: 4px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+    .chooser option::after {
+      content: "[" attr(value) "]";
+      margin-inline-start: auto;
+      font: 13px/1.4 ui-monospace, monospace;
+      color: var(--muted);
+    }
+    .chooser option[value=""]::after { content: "base" }
+    .select-field option:checked { color: var(--link); background: var(--tint); font-weight: 630 }
+    .select-field option:hover { background: var(--panel) }
+    .select-field option:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
+    @media (prefers-reduced-motion: no-preference) {
+      .select-field select:open::picker(select) { animation: package-open 120ms ease-out }
+    }
   }
-  .chooser option {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 2px 8px;
-    padding: 8px;
-    min-height: 44px;
-    border-radius: 4px;
-    white-space: normal;
-    cursor: pointer;
-  }
-  .chooser option::after {
-    content: "[" attr(value) "]";
-    margin-inline-start: auto;
-    font: 13px/1.4 ui-monospace, monospace;
-    color: var(--muted);
-  }
-  .chooser option[value=""]::after { content: "base" }
-  .chooser option:checked { color: var(--link); background: var(--tint); font-weight: 630 }
-  .chooser option:hover { background: var(--panel) }
-  .chooser option:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
-  @media (prefers-reduced-motion: no-preference) {
-    .chooser select:open::picker(select) { animation: package-open 120ms ease-out }
-  }
+}
+@media (forced-colors: active) {
+  .select-field select { appearance: auto; padding-inline-end: 10px }
+  .select-field svg { display: none }
 }
 .manual pre { white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 18px; font-size: 16px; border-left: 2px solid var(--orange) }
 .manual p code { overflow-wrap: anywhere }
@@ -541,7 +559,7 @@ video { display: block; width: 100%; height: auto; aspect-ratio: 16/9; backgroun
   .mast .home svg { width: 24px }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .package-field svg, .guide-toggle svg { transition: transform 160ms ease-out }
+  .select-field svg, .guide-toggle svg { transition: transform 160ms ease-out }
   .copied svg, #theme:active svg { animation: confirm 200ms ease-out }
   .lead, body, .guide-index { transition: background-color 150ms, color 150ms }
   .guide-toggle[aria-expanded="true"] + nav { animation: package-open 150ms ease-out }
@@ -553,7 +571,7 @@ video { display: block; width: 100%; height: auto; aspect-ratio: 16/9; backgroun
   .modes input:checked + span { transition: color 130ms, background-color 0s 170ms }
   #results li { animation: call-in 180ms ease-out backwards }
   #results li + li { animation-delay: 35ms }
-  [data-copy], .chooser select { transition: background-color 150ms, border-color 150ms }
+  [data-copy], .select-field select { transition: background-color 150ms, border-color 150ms }
   .suzuka img { animation: settle 900ms ease-out }
   @supports (animation-timeline: scroll(root block)) {
     @media (min-width: 801px) {

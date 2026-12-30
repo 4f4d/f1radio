@@ -19,8 +19,10 @@
   <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
   <script src="theme.js?v=2"></script>
   <link rel="stylesheet" href="assets/font.css?v=public-sans">
-  <link rel="stylesheet" href="style.css?v=captions-1">
-  <script src="main.js?v=captions-1" defer></script>
+  <link rel="stylesheet" href="style.css?v=interactive-1">
+  <link rel="stylesheet" href="app.css">
+  <script defer src="app.js"></script>
+  <script src="main.js?v=guides-1" defer></script>
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -32,21 +34,29 @@
   <symbol id="bars" viewBox="0 0 53 36"><path d="M12 1h9L10 35H1zm15 0h9L25 35h-9zm15 0h9L40 35h-9z" fill="currentColor"/></symbol>
 </svg>
 <header class="lead">
-  <div class="shell mast">
-    <a class="home" href="./" rel="home" aria-label="f1radio home"><svg aria-hidden="true"><use href="#bars"/></svg>f1radio</a>
-    <nav aria-label="Main">
-      <a href="#start">Install</a>
-      <a href="https://pypi.org/project/f1radio/">PyPI</a>
-      <a href="https://github.com/4f4d/f1radio">GitHub<svg aria-hidden="true"><use href="#out"/></svg></a>
-      <button type="button" id="theme" aria-label="Dark mode" aria-pressed="false" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-10.8A8.9 8.9 0 1 0 20.8 14Z"/>
-          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
-        </svg>
-        <span></span>
-      </button>
-    </nav>
-  </div>
+<div class="shell mast site-mast">
+  <a class="home" href="./" rel="home" aria-label="f1radio home"><svg aria-hidden="true" viewBox="0 0 53 36"><path fill="currentColor" d="M12 1h9L10 35H1zm15 0h9L25 35h-9zm15 0h9L40 35h-9z"/></svg>f1radio</a>
+  <button type="button" class="more" aria-expanded="false" aria-controls="site-nav">Explore<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m2 5 6 6 6-6" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+  <nav aria-label="Main" id="site-nav">
+    <a href="#start">Install</a>
+    <a href="coverage.html">Coverage</a>
+    <a href="replay.html">Replay</a>
+    <a href="studio.html">Studio</a>
+    <a href="developers.html">Developers</a>
+    <a href="docs.html">Docs</a>
+    <a href="https://github.com/4f4d/f1radio">GitHub</a>
+    <a href="changelog.html" class="compact">Changelog</a>
+    <a href="films.html" class="compact">Films</a>
+    <a href="https://pypi.org/project/f1radio/" class="compact">PyPI</a>
+  </nav>
+  <button type="button" id="theme" aria-label="Dark mode" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-10.8A8.9 8.9 0 1 0 20.8 14Z"/>
+        <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+      </svg>
+      <span></span>
+    </button>
+</div>
   <section id="main" class="shell opening" tabindex="-1" aria-labelledby="intro">
     <div class="pitch">
       <h1 id="intro">Search F1<br>team radio<span class="stop">.</span></h1>
@@ -69,10 +79,16 @@
             <span class="runtime">0:50</span>
           </span>
         </a>
-        <div class="player" hidden>
+        <dialog class="player" aria-label="Pit Wall" hidden>
           <div class="film-head">
-            <a href="films.html#pit-wall">Transcript</a>
-            <button type="button" aria-label="Close video">
+            <a class="modal-studio" href="studio.html?q=back+straight">Try this search</a>
+            <button type="button" class="read-film" aria-controls="spoken" aria-expanded="false">Transcript</button>
+            <button type="button" class="expand" aria-label="Expand video" title="Expand video">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/>
+              </svg>
+            </button>
+            <button type="button" class="close-film" aria-label="Close video">
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2"/></svg>
             </button>
           </div>
@@ -80,7 +96,10 @@
             <source src="films/pit-wall.mp4" type="video/mp4">
             <track src="films/pit-wall.en.vtt" kind="captions" srclang="en" label="English">
           </video>
-        </div>
+          <div id="spoken" hidden>
+            <p><a href="films.html#pit-wall">Read the full transcript</a></p>
+          </div>
+        </dialog>
       </div>
       <div class="chapters" role="group" aria-label="Jump to a chapter in Pit Wall" hidden>
         <button type="button" data-start="9.18" aria-label="Search, play from 9 seconds">
@@ -95,6 +114,10 @@
           <img src="films/replay.webp" width="400" height="224" alt="">
           <span>Replay <time datetime="PT34S">0:34</time></span>
         </button>
+      </div>
+      <div class="film-steps">
+        <a href="studio.html?q=back+straight">Try the film’s search <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <a href="replay.html">Replay all six calls</a>
       </div>
     </div>
   </section>
@@ -132,7 +155,10 @@
       </div>
     </div>
     <p id="why">Ranked search also finds “lift and coast”, a fuel-saving instruction.</p>
-    <p class="annotation">Showing saved results. <a href="#save">Save the demo</a> to run this command locally.</p>
+    <div class="result-links">
+      <p class="annotation">Saved results. <a href="#save">Save the demo</a> to run locally.</p>
+      <button id="share-search" type="button" hidden>Copy search link</button>
+    </div>
   </div>
 </section>
 
@@ -148,7 +174,7 @@
         <dd>Rain forecast in three laps.</dd>
       </dl>
       <p class="annotation">Summaries from local Whisper base.en transcripts. Times show publication, rounded down to the second. Check the audio before quoting or syncing a call.</p>
-      <a href="#count">Reproduce the driver counts</a>
+      <div class="links"><a href="coverage.html?season=2025&amp;gp=9693">Explore race coverage</a><a href="#count">Reproduce the counts</a></div>
     </div>
   <figure class="race" data-ui aria-labelledby="race-title">
     <figcaption id="race-title">Australian GP <time datetime="2025-03-16">16 Mar 2025</time></figcaption>
@@ -190,7 +216,7 @@
       <h2>Choose an install</h2>
       <p>Start with Python 3.9 or newer in a virtual environment. Every install includes the CLI and Python library. You can add extras later.</p>
       <label class="chooser" hidden>What do you need?
-        <span class="package-field">
+        <span class="package-field select-field">
           <select id="package">
             <option value="">CLI and Python</option>
             <option value="tui">Terminal browser</option>
@@ -217,7 +243,7 @@
       <div class="cmd"><code>f1radio search "save fuel" --library radio-demo/drafts
 f1radio search "save fuel" --semantic --library radio-demo/drafts</code><button type="button" data-copy aria-label="Copy search comparison" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
       <p>With the <code>tui</code> extra, run <code>f1radio demo --tui</code> for a fresh session. Press <kbd>F2</kbd> to switch search modes or <kbd>F4</kbd> to group exchanges across cars.</p>
-      <div class="links"><a href="#demo">Try the other queries</a><a href="https://github.com/4f4d/f1radio/blob/main/docs/demo.md">Demo walkthrough</a></div>
+      <div class="links"><a href="#demo">Try the other queries</a><a href="https://github.com/4f4d/f1radio/blob/main/docs/demo.md">Demo walkthrough</a><a href="developers.html#terminal">Try the terminal</a></div>
     </section>
     <section id="count">
       <h2>Check coverage before a replay</h2>
@@ -270,7 +296,7 @@ f1radio export 2025 Australia Race --source merged -o australia.json</code><butt
       <noscript><p>At 2.50 s, AAA says “Save fuel into the hairpin.” Both subtitle files include the two calls.</p></noscript>
       <p>Download the subtitles for your editor, or run this command to make the WebVTT file from the demo.</p>
       <div class="cmd"><code id="export-command">f1radio subtitles radio-demo/fuel.json --library radio-demo/drafts --clock project --gap 0.00 --format vtt -o fuel.vtt</code><button type="button" data-copy aria-label="Copy WebVTT command" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
-      <div class="links"><a href="assets/fuel.srt" download="fuel.srt">Download SRT</a><a href="assets/fuel.vtt" download="fuel.vtt">Download WebVTT</a><a href="https://github.com/4f4d/f1radio/blob/main/docs/subtitles.md">Caption clocks and WebVTT</a></div>
+      <div class="links"><a href="assets/fuel.srt" download="fuel.srt">Download SRT</a><a href="assets/fuel.vtt" download="fuel.vtt">Download WebVTT</a><a href="studio.html">Make your own cut</a><a href="https://github.com/4f4d/f1radio/blob/main/docs/subtitles.md">Caption clocks and WebVTT</a></div>
     </section>
     <section id="python">
       <h2>Put the matches in race order</h2>
@@ -286,7 +312,7 @@ for hit in sorted(hits, key=lambda hit: hit.marker_utc):
       <p>To build the edit, run the <a href="https://github.com/4f4d/f1radio/blob/main/examples/search_to_captions.py">complete script</a> from a copy of the repository with a saved demo and a new output directory.</p>
       <div class="cmd"><code>python examples/search_to_captions.py radio-demo/drafts fuel-cut</code><button type="button" data-copy aria-label="Copy example command" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
       <p><code>fuel.json</code> stores the picks. <code>fuel.srt</code> holds the captions. <code>edits.json</code> maps each source trim to the project clock.</p>
-      <div class="links"><a href="https://github.com/4f4d/f1radio/blob/main/docs/integration.md">Replay integration</a><a href="https://github.com/4f4d/f1radio/tree/main/examples">More examples</a></div>
+      <div class="links"><a href="https://github.com/4f4d/f1radio/blob/main/docs/integration.md">Replay integration</a><a href="https://github.com/4f4d/f1radio/tree/main/examples">More examples</a><a href="developers.html">Developer playground</a></div>
     </section>
     <section id="contribute">
       <h2>Contribute an example</h2>
@@ -299,8 +325,8 @@ for hit in sorted(hits, key=lambda hit: hit.marker_utc):
 <footer class="shell">
   <a href="./" class="home" aria-label="Back to top"><svg aria-hidden="true"><use href="#bars"/></svg>f1radio</a>
   <p>Unofficial and open source. <a href="https://github.com/4f4d/f1radio/blob/main/LICENSE">Apache 2.0</a> covers the code.
-    <a href="films.html#credits">Film and photo credits</a> · <a href="https://github.com/4f4d/f1radio/blob/main/NOTICE">Media notice</a></p>
-  <a href="https://github.com/4f4d/f1radio/releases/tag/v2.1.0">v2.1.0</a>
+    <a href="films.html#credits">Film and photo credits</a> · <a href="https://github.com/4f4d/f1radio/blob/main/NOTICE">Media notice</a> · <a href="https://pypi.org/project/f1radio/">PyPI</a></p>
+  <a href="changelog.html">Changelog · v2.1.0</a>
 </footer>
 <p class="sr" role="status" id="message"></p>
 </body>
