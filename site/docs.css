@@ -1,0 +1,71 @@
+.doc-layout, .release-log article {
+  display: grid;
+  grid-template-columns: minmax(230px, 24%) minmax(0, 1fr);
+  gap: clamp(38px, 6vw, 98px);
+}
+.doc-layout, .release-log { margin-block: 44px 88px; border-top: 1px solid var(--rule) }
+.doc-index {
+  align-self: start;
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 32px 8px 12px;
+  margin-left: -8px;
+  font-size: 15px;
+}
+#doc-filter label { font-weight: 640 }
+#doc-search { display: block; width: 100%; margin: 10px 0 }
+.filter-note { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; margin-bottom: 20px }
+.doc-index nav { display: grid }
+.doc-index a { padding: 8px 0; text-decoration: none; color: var(--body) }
+.doc-index a:is(:hover,:focus-visible), .doc-content h2 a:hover, .version { color: var(--link) }
+.doc-content section, .release-log article { padding-block: 36px 44px }
+.doc-content section + section, .release-log article + article { border-top: 1px solid var(--rule) }
+.doc-content section:focus { outline: none }
+.doc-content h2 a { text-decoration: none }
+.doc-content h2 a:hover { text-decoration: underline }
+.doc-content p, .release-log p { max-width: 70ch; color: var(--body); overflow-wrap: anywhere }
+.doc-content section > * + *, .release-log p { margin-top: 18px }
+.doc-content h3 { font-size: 20px; margin: 28px 0 0; letter-spacing: -.018em }
+.doc-content h3 + * { margin-top: 8px }
+.doc-content pre {
+  margin-bottom: 0;
+  background: var(--panel);
+  padding: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  justify-content: space-between;
+  border-radius: 8px;
+  font-size: 16px;
+}
+.doc-content pre code { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0 }
+.doc-content pre button {
+  font: 560 14px/1.4 "Public Sans", system-ui, sans-serif;
+  padding: 5px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  background: var(--paper);
+}
+.doc-content pre button:hover { border-color: var(--link) }
+.more-docs { display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: 15px; font-weight: 560 }
+#doc-empty { padding-top: 32px }
+#doc-empty button { color: var(--link); text-decoration: underline; display: inline }
+.doc-content dl { display: grid; grid-template-columns: auto 1fr; margin-bottom: 0 }
+.doc-content dt, .doc-content dd { margin: 0; border-top: 1px solid var(--rule); padding-block: 9px; font-size: 16px }
+.doc-content dt { padding-right: 22px; font-weight: 640 }
+.doc-content dd { color: var(--body) }
+.version { text-decoration: none; font-weight: 650; font-size: 22px; letter-spacing: -.025em }
+.version:hover { text-decoration: underline }
+.release-log time { display: block; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums }
+.release-log article div > p + a { display: inline-block; margin-top: 14px; font-size: 15px; font-weight: 560 }
+@media (max-width: 760px) {
+  .doc-layout, .release-log article { grid-template-columns: minmax(0, 1fr); gap: 16px }
+  .doc-index { position: static; max-height: none; overflow: visible; padding-top: 22px }
+  .doc-index nav { grid-template-columns: 1fr 1fr; column-gap: 14px }
+  .doc-content section { padding-block: 24px 36px }
+  .doc-content pre { flex-direction: column; font-size: 15px }
+  .doc-content dt { padding-right: 12px }
+  .release-log article > div:first-child { display: flex; gap: 20px; align-items: center }
+}
