@@ -510,6 +510,12 @@ def _cmd_tui(args):
     RadioApp(args).run()
 
 
+def _cmd_studio(args):
+    """Open the local-only browser workspace."""
+    from f1radio.studio import serve
+    serve(args)
+
+
 def main(argv: list[str] | None = None) -> None:
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(
@@ -530,6 +536,30 @@ def main(argv: list[str] | None = None) -> None:
     tui.add_argument("--library", help="Local transcript directory")
     tui.add_argument("--basic", action="store_true", help="Skip race context for session lookups")
     tui.set_defaults(func=_cmd_tui)
+
+    studio = subparsers.add_parser(
+        "studio", help="Open Radio Studio and Race Replay on this computer"
+    )
+    studio.add_argument("--file", help="Open a local f1radio timeline, without network access")
+    studio.add_argument("--year", type=int, help="Load a race season, such as 2025")
+    studio.add_argument("--race", help="Race name or location")
+    studio.add_argument("--session", default="R", help="Session type: R, Q, FP1, FP2, FP3, S, SQ")
+    studio.add_argument("--driver", help="Show one driver code")
+    studio.add_argument("--source", choices=("openf1", "merged", "f1archive"), default="merged")
+    studio.add_argument("--offline", action="store_true", help="Use existing local cache only")
+    studio.add_argument("--download-audio", action="store_true",
+                        help="Download recordings for the selected session")
+    studio.add_argument("--no-browser", action="store_true",
+                        help="Print the local URL without opening a browser")
+    studio.add_argument("--cache", help="Read one Race Replay session cache without changing it")
+    timing = studio.add_mutually_exclusive_group()
+    timing.add_argument("--metadata", help="Use a saved radio metadata response with --cache")
+    timing.add_argument("--f1archive", action="store_true",
+                        help="Recover selected cache timing from F1Archive with --cache")
+    timing.add_argument("--utc-offset", help="Local filename UTC offset for --cache")
+    studio.add_argument("--origin", help="First replay frame UTC timestamp for --cache")
+    studio.add_argument("--end", help="Last replay frame UTC timestamp for --cache")
+    studio.set_defaults(func=_cmd_studio)
 
     # download
     dl_parser = subparsers.add_parser(

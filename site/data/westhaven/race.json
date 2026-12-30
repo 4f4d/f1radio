@@ -1,0 +1,49 @@
+{
+  "year": 2026,
+  "race": "Westhaven",
+  "session_type": "Race",
+  "clips": [
+    {
+      "driver": "RIV",
+      "driver_number": 27,
+      "date": "2026-07-19T15:24:17+00:00",
+      "local_path": "clips/riv-01.mp3",
+      "timing": "published"
+    },
+    {
+      "driver": "RIV",
+      "driver_number": 27,
+      "date": "2026-07-19T15:25:03+00:00",
+      "local_path": "clips/riv-02.mp3",
+      "timing": "published"
+    },
+    {
+      "driver": "RIV",
+      "driver_number": 27,
+      "date": "2026-07-19T15:25:54+00:00",
+      "local_path": "clips/riv-03.mp3",
+      "timing": "published"
+    },
+    {
+      "driver": "RIV",
+      "driver_number": 27,
+      "date": "2026-07-19T15:26:10+00:00",
+      "local_path": "clips/riv-04.mp3",
+      "timing": "published"
+    },
+    {
+      "driver": "RIV",
+      "driver_number": 27,
+      "date": "2026-07-19T15:26:17+00:00",
+      "local_path": "clips/riv-05.mp3",
+      "timing": "published"
+    },
+    {
+      "driver": "RIV",
+      "driver_number": 27,
+      "date": "2026-07-19T15:27:40+00:00",
+      "local_path": "clips/riv-06.mp3",
+      "timing": "published"
+    }
+  ]
+}

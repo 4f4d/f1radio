@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Race replay — f1radio</title>
+    <meta
+      name="description"
+      content="Follow six calls from the Pit Wall film on a moving circuit map. See how f1radio synchronizes radio with a replay clock."
+    />
+    <meta name="theme-color" content="#f8f8f6" />
+    <link rel="canonical" href="https://4f4d.github.io/f1radio/replay.html" />
+    <link rel="icon" type="image/svg+xml" href="assets/mark.svg" />
+    <script src="theme.js?v=220"></script>
+    <link rel="stylesheet" href="assets/font.css?v=public-sans" />
+    <link rel="stylesheet" href="style.css?v=220" />
+    <link rel="stylesheet" href="app.css?v=220" />
+    <link rel="stylesheet" href="replay.css?v=220-2" />
+    <script defer src="app.js?v=220"></script>
+    <script defer src="session.js?v=220"></script>
+    <script defer src="replay.js?v=220"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="shell mast site-mast">
+      <a class="home" href="./" rel="home" aria-label="f1radio home"
+        ><svg aria-hidden="true" viewBox="0 0 53 36">
+          <path
+            fill="currentColor"
+            d="M12 1h9L10 35H1zm15 0h9L25 35h-9zm15 0h9L40 35h-9z"
+          /></svg
+        >f1radio</a
+      >
+      <button
+        type="button"
+        class="more"
+        aria-expanded="false"
+        aria-controls="site-nav"
+      >
+        Explore<svg aria-hidden="true" viewBox="0 0 16 16">
+          <path
+            d="m2 5 6 6 6-6"
+            stroke="currentColor"
+            stroke-width="2"
+            fill="none"
+          />
+        </svg>
+      </button>
+      <nav aria-label="Main" id="site-nav">
+        <a href="./#start">Install</a>
+        <a href="coverage.html">Coverage</a>
+        <a href="replay.html" aria-current="page">Replay</a>
+        <a href="studio.html">Studio</a>
+        <a href="developers.html">Developers</a>
+        <a href="docs.html">Docs</a>
+        <a href="https://github.com/4f4d/f1radio">GitHub</a>
+        <a href="changelog.html" class="compact">Changelog</a>
+        <a href="films.html" class="compact">Films</a>
+        <a href="https://pypi.org/project/f1radio/" class="compact">PyPI</a>
+      </nav>
+      <button
+        type="button"
+        id="theme"
+        aria-label="Dark mode"
+        aria-pressed="false"
+        hidden
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path
+            class="moon"
+            d="M20.8 14a9 9 0 0 1-10.9-10.8A8.9 8.9 0 1 0 20.8 14Z"
+          />
+          <g class="sun">
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+            />
+          </g>
+        </svg>
+        <span></span>
+      </button>
+    </header>
+    <main class="shell" id="main">
+      <h1>Race replay</h1>
+      <p class="intro">
+        Load radio stored on your device. Seek the session clock, compare
+        drivers and adjust timing without uploading audio.
+      </p>
+      <div id="session-picker" aria-label="Choose a race session"></div>
+      <noscript
+        >Listen to the <a href="films.html#pit-wall">film</a> or download the
+        examples below. The replay controls need JavaScript.</noscript
+      >
+      <p id="loading" role="status" hidden></p>
+      <section id="replay" aria-label="Race radio playback" hidden>
+        <div class="map">
+          <div class="track-head">
+            <div>
+              <span id="session-eyebrow"></span>
+              <h2 id="race-title">Race session</h2>
+            </div>
+            <samp id="clock"></samp>
+          </div>
+          <div class="race-context">
+            <span id="lap-context">Session timeline</span
+            ><span id="track-context">Radio</span>
+          </div>
+          <svg
+            id="track"
+            class="track"
+            viewBox="0 0 640 288"
+            role="img"
+            aria-label="Race session position"
+          >
+            <defs>
+              <pattern
+                id="dots"
+                width="16"
+                height="16"
+                patternUnits="userSpaceOnUse"
+              >
+                <circle cx="1" cy="1" r="1" fill="#2b3940" />
+              </pattern>
+              <path
+                id="lap"
+                d="M290 222 L81 222 Q46 222 46 188 Q46 170 59 154 L132 65 Q147 46 165 57 L223 97 Q236 107 254 101 L447 48 Q463 44 472 58 L494 96 Q503 108 519 100 L567 72 C598 57 619 96 591 121 L479 226 Q459 245 441 224 L395 174 C377 155 355 162 347 181 L339 200 Q330 222 305 222 Z"
+              />
+            </defs>
+            <rect width="640" height="288" fill="url(#dots)" />
+            <g fill="none" stroke-linejoin="round">
+              <use href="#lap" stroke="#37474e" stroke-width="19" />
+              <use href="#lap" stroke="#131d21" stroke-width="15" />
+              <use href="#lap" stroke="#ecf4f3" stroke-width="5" />
+              <use
+                href="#lap"
+                id="progress"
+                stroke="#ff775e"
+                stroke-width="5"
+              />
+              <path
+                d="M88 163l18 -21m-15 -1 15 1 2 15M538 145l-15 15m0 -14v14h14"
+                stroke="#99aaa9"
+                stroke-width="2"
+              />
+              <path d="M80 235H225L255 222" stroke="#7d969e" stroke-width="3" />
+            </g>
+            <g fill="#b7c8ce" font-size="16">
+              <text
+                id="track-label"
+                x="292"
+                y="67"
+                transform="rotate(-15 292 67)"
+              >
+                Illustrative circuit
+              </text>
+            </g>
+            <path
+              d="M289 210v24m-4-24v24"
+              stroke="#f4ffff"
+              stroke-width="3"
+              stroke-dasharray="4 4"
+            />
+            <g id="car">
+              <circle r="18" fill="#ff7453" opacity=".32" />
+              <circle r="10" fill="#ff5835" stroke="#fff" stroke-width="3" />
+            </g>
+          </svg>
+          <div id="session-trace" hidden>
+            <p>
+              No circuit coordinates are supplied. This view follows the session
+              clock.
+            </p>
+            <div class="tracebar"><i id="trace-progress"></i></div>
+          </div>
+          <p id="broadcast" aria-live="off"></p>
+          <div class="rail">
+            <div id="points" aria-hidden="true"></div>
+            <input
+              type="range"
+              id="position"
+              min="0"
+              max="210"
+              step="0.1"
+              aria-label="Replay clock"
+            />
+          </div>
+          <div class="controls">
+            <button id="transport" class="action" type="button">Play</button>
+            <button id="previous" type="button" aria-label="Previous call">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M4 3h2v14H4zm12 0L7 10l9 7z" fill="currentColor" />
+              </svg>
+            </button>
+            <button id="next" type="button" aria-label="Next call">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M16 3h-2v14h2zM4 3l9 7-9 7z" fill="currentColor" />
+              </svg>
+            </button>
+            <samp id="elapsed"></samp>
+            <label
+              >Gap speed
+              <span class="select-field"
+                ><select id="gap-speed" aria-label="Gap playback speed">
+                  <option value="1">1×</option>
+                  <option value="4">4×</option>
+                  <option value="12" selected>12×</option></select
+                ><svg aria-hidden="true" viewBox="0 0 20 20">
+                  <path
+                    d="m4 7 6 6 6-6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  /></svg></span
+            ></label>
+          </div>
+          <details class="alignment">
+            <summary>
+              Playback alignment <span id="offset-summary">0.0 s</span>
+            </summary>
+            <label for="offset"
+              >Shift audio and markers on the replay clock</label
+            >
+            <div class="offset-row">
+              <button
+                type="button"
+                id="offset-back"
+                aria-label="Shift audio earlier"
+              >
+                −</button
+              ><input
+                type="range"
+                id="offset"
+                min="-30"
+                max="30"
+                step="0.1"
+                value="0"
+                aria-label="Audio alignment offset"
+              /><button
+                type="button"
+                id="offset-forward"
+                aria-label="Shift audio later"
+              >
+                +
+              </button>
+            </div>
+            <p>Original timestamps stay in the downloaded correction file.</p>
+          </details>
+          <label class="spoiler-control"
+            ><input type="checkbox" id="spoilers" /> Show upcoming
+            messages</label
+          >
+        </div>
+        <div class="feed">
+          <div class="feed-heading">
+            <h2>Radio log <span id="heard"></span></h2>
+            <label class="compare-toggle"
+              ><input id="compare" type="checkbox" />Compare drivers</label
+            >
+          </div>
+          <label id="compare-driver-wrap" hidden
+            >Second driver
+            <span class="select-field"
+              ><select id="compare-driver"></select
+              ><svg aria-hidden="true" viewBox="0 0 20 20">
+                <path
+                  d="m4 7 6 6 6-6"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                /></svg></span
+          ></label>
+          <div id="driver-lanes"></div>
+          <ol id="log"></ol>
+          <div class="context-card" id="next-event" hidden></div>
+          <div class="clip-correction" id="clip-correction" hidden>
+            <div>
+              <strong id="correction-driver">Selected clip</strong
+              ><span>Fine timing adjustment</span>
+            </div>
+            <button id="clip-back" class="secondary" type="button">−0.1</button>
+            <span id="clip-offset">0.0 s</span>
+            <button id="clip-forward" class="secondary" type="button">
+              +0.1
+            </button>
+          </div>
+          <div class="links">
+            <button id="moment">Copy replay link</button>
+            <a href="studio.html">Open in Studio</a>
+          </div>
+        </div>
+      </section>
+      <p class="fine" id="session-note">
+        Real audio stays on this device. Shared timing files include clip IDs
+        and offsets, never recordings or local paths.
+      </p>
+      <section class="sync" id="timing-corrections">
+        <div>
+          <h2>Share a timing correction</h2>
+          <p>
+            Exchange a small JSON file with session identity, clip IDs and
+            timing adjustments. It contains no recordings or local paths.
+          </p>
+        </div>
+        <div class="recipe correction-tools">
+          <button
+            id="export-corrections"
+            class="secondary"
+            type="button"
+            disabled
+          >
+            Export corrections</button
+          ><label class="import-corrections"
+            >Import correction file<input
+              id="import-corrections"
+              type="file"
+              accept="application/json,.json"
+          /></label>
+          <p id="correction-status" role="status">
+            Choose a session before importing or exporting.
+          </p>
+        </div>
+      </section>
+      <section class="sync">
+        <div>
+          <h2>Put radio on a replay clock</h2>
+          <p>
+            Download the
+            <a download href="data/westhaven/westhaven.zip"
+              >Westhaven project</a
+            >
+            and open a terminal beside <code>race.json</code> in the extracted
+            folder. Each line of
+            <a download href="data/westhaven/markers.jsonl">markers.jsonl</a>
+            groups calls that share a timestamp.
+          </p>
+          <p>
+            The first marker is two seconds after the start. Drag the clock
+            backwards and the log hides later messages. An app can use
+            <a href="docs.html#replay">the Python timeline API</a> to do the
+            same.
+          </p>
+        </div>
+        <div class="recipe">
+          <code
+            >f1radio sync race.json --origin 2026-07-19T15:24:15Z -o replay.json
+            f1radio timeline replay.json --jsonl &gt; markers.jsonl</code
+          >
+          <button class="secondary">Copy commands</button>
+        </div>
+      </section>
+      <section class="sync" id="japan">
+        <div>
+          <h2>When only the lap is known</h2>
+          <p>
+            In the
+            <a href="coverage.html?season=2026&amp;gp=11253"
+              >2026 Japanese GP example</a
+            >, the safety car events on laps 22 and 27 have UTC timestamps. A
+            lap 20 strategy discussion has just a lap number. It stays a
+            bookmark and never triggers timed playback.
+          </p>
+          <p>
+            Compare the two
+            <a href="data/japan.jsonl" download>event markers</a> with the
+            <a
+              href="https://github.com/4f4d/f1radio/blob/main/docs/synchronization.md"
+              >replay guide</a
+            >. Event times can differ from when a driver spoke.
+          </p>
+        </div>
+        <div class="recipe">
+          <code
+            >f1radio cues 2026 Japan -o japan.json f1radio sync japan.json
+            --origin 2026-03-29T05:14:02.079Z -o japan-sync.json f1radio
+            timeline japan-sync.json --jsonl &gt; japan.jsonl</code
+          >
+          <button class="secondary">Copy commands</button>
+        </div>
+      </section>
+    </main>
+    <aside
+      class="mini-player"
+      id="mini-player"
+      aria-label="Replay mini player"
+      hidden
+    >
+      <div>
+        <strong id="mini-driver">Radio</strong
+        ><span id="mini-message">Choose a call</span>
+      </div>
+      <button class="action" id="mini-transport" type="button">Play</button>
+      <button class="secondary" id="mini-next" type="button">Next</button>
+    </aside>
+    <footer class="shell page-end">
+      <a href="./">f1radio</a>
+      <a href="docs.html">Documentation</a>
+      <a href="films.html">Films and credits</a>
+      <a href="changelog.html">Changelog</a>
+      <a href="https://pypi.org/project/f1radio/">PyPI</a>
+      <a href="https://github.com/4f4d/f1radio">GitHub</a>
+    </footer>
+  </body>
+</html>

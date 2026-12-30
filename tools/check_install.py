@@ -53,6 +53,15 @@ def check(expected):
         ranked = json.loads(cli("search", "box", "--semantic", "--offline", "--library", folder, "--json"))
         if ranked["kind"] != "ranked_results" or ranked["hits"] or ranked["schema_version"] != 2:
             raise SystemExit("Empty local ranked search returned unexpected results")
+        if "--year" not in cli("studio", "--help"):
+            raise SystemExit("Missing Studio CLI options")
+        web = imported.parent / "web"
+        required = ("studio.html", "replay.html", "session.js", "studio.js", "replay.js",
+                    "app.css", "app.js", "style.css", "theme.js", "assets/font.css", "assets/OFL.txt")
+        if any(not (web / file).is_file() for file in required):
+            raise SystemExit("Missing Studio web assets")
+        if any(p.suffix.lower() in {".mp3", ".mp4"} for p in web.rglob("*")):
+            raise SystemExit("Unexpected media in the local workspace")
         tour = cli("demo")
         if "Lift and coast through six." not in tour or "5 fictional calls" not in tour:
             raise SystemExit("Installed offline demo mismatch")

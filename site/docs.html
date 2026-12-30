@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Documentation — f1radio</title>
+  <meta name="description" content="Install f1radio, search calls, export subtitles and integrate replay timelines. Browse CLI commands and Python examples.">
+  <meta name="theme-color" content="#f8f8f6">
+  <link rel="canonical" href="https://4f4d.github.io/f1radio/docs.html">
+  <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+  <script src="theme.js?v=220"></script>
+  <link rel="stylesheet" href="assets/font.css?v=public-sans">
+  <link rel="stylesheet" href="style.css?v=220">
+  <link rel="stylesheet" href="app.css?v=220">
+  <link rel="stylesheet" href="docs.css?v=220">
+  <script defer src="app.js?v=220"></script>
+  <script defer src="docs.js?v=220"></script>
+</head>
+<body class="reference">
+<a class="skip" href="#main">Skip to content</a>
+<header class="shell mast site-mast">
+  <a class="home" href="./" rel="home" aria-label="f1radio home"><svg aria-hidden="true" viewBox="0 0 53 36"><path fill="currentColor" d="M12 1h9L10 35H1zm15 0h9L25 35h-9zm15 0h9L40 35h-9z"/></svg>f1radio</a>
+  <button type="button" class="more" aria-expanded="false" aria-controls="site-nav">Explore<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m2 5 6 6 6-6" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+  <nav aria-label="Main" id="site-nav">
+    <a href="./#start">Install</a>
+    <a href="coverage.html">Coverage</a>
+    <a href="replay.html">Replay</a>
+    <a href="studio.html">Studio</a>
+    <a href="developers.html">Developers</a>
+    <a href="docs.html" aria-current="page">Docs</a>
+    <a href="https://github.com/4f4d/f1radio">GitHub</a>
+    <a href="changelog.html" class="compact">Changelog</a>
+    <a href="films.html" class="compact">Films</a>
+    <a href="https://pypi.org/project/f1radio/" class="compact">PyPI</a>
+  </nav>
+  <button type="button" id="theme" aria-label="Dark mode" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-10.8A8.9 8.9 0 1 0 20.8 14Z"/>
+        <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+      </svg>
+      <span></span>
+    </button>
+</header>
+<main class="shell" id="main">
+  <h1>Documentation</h1>
+  <p class="intro">Start with five fictional calls, then try your own recordings or open the local Studio.</p>
+  <div class="doc-layout">
+    <div class="doc-index">
+      <div id="doc-filter" hidden>
+        <label for="doc-search">Search documentation</label>
+        <input id="doc-search" type="search" placeholder="Try “subtitles”" autocomplete="off" aria-keyshortcuts="Control+k Meta+k">
+        <div class="filter-note"><span role="status"></span><kbd>⌘ / Ctrl K</kbd></div>
+      </div>
+      <nav aria-label="Documentation topics">
+        <a href="#installation">Installation</a>
+        <a href="#demo">Search the offline demo</a>
+        <a href="#sessions">Look up a session</a>
+        <a href="#studio">Local Radio Studio</a>
+        <a href="#transcription">Transcribe and review</a>
+        <a href="#subtitles">Export subtitles</a>
+        <a href="#replay">Synchronize a replay</a>
+        <a href="#cli">CLI reference</a>
+        <a href="#python">Python API</a>
+        <a href="#troubleshooting">Troubleshooting</a>
+      </nav>
+    </div>
+    <div class="doc-content">
+      <p id="doc-empty" hidden>No matching topics. Try a command name or <button type="button">clear search</button>.</p>
+      <section id="installation" tabindex="-1">
+        <h2><a href="#installation">Installation</a></h2>
+        <p>Use Python 3.9 or newer in an active virtual environment. The base package includes the command line and Python library.</p>
+        <pre><code>python -m pip install f1radio
+f1radio --version</code></pre>
+        <p>For the interactive terminal browser with whole-clip playback, install the <code>tui</code> extra. Keep the quotes around the package name in zsh.</p>
+        <pre><code>python -m pip install "f1radio[tui]"</code></pre>
+        <div class="more-docs">
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/installation.md">Compare all extras</a>
+          <a href="developers.html#terminal">Explore the terminal</a>
+        </div>
+      </section>
+      <section id="demo" tabindex="-1">
+        <h2><a href="#demo">Search the offline demo</a></h2>
+        <p>Run <code>f1radio demo</code> for a temporary example. To keep the five fictional calls for the examples below, choose a new directory.</p>
+        <pre><code>f1radio demo --output radio-demo
+f1radio search "save fuel" --library radio-demo/drafts
+f1radio search "save fuel" --semantic --library radio-demo/drafts</code></pre>
+        <p>Literal search finds one call. Ranked search adds “Lift and coast through six” using the built-in racing vocabulary. Neither query needs a model. Only hybrid search needs the <code>semantic</code> extra and local MiniLM files.</p>
+        <div class="more-docs">
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/demo.md">Demo guide</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/search.md">Literal search</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/ranked.md">Ranked search</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/embeddings.md">Hybrid search</a>
+          <a href="studio.html">Open Studio</a>
+        </div>
+      </section>
+      <section id="sessions" tabindex="-1">
+        <h2><a href="#sessions">Look up a session</a></h2>
+        <p>Compare OpenF1 and F1Archive, then inspect the merged index. The first lookup needs a connection. These commands request metadata without downloading recordings.</p>
+        <pre><code>f1radio sources 2025 Australia Race
+f1radio info 2025 Australia Race --source merged</code></pre>
+        <p>If a race name is ambiguous, use <code>f1radio coverage 2025</code> to find the exact OpenF1 session key. Sprint and Race have separate keys.</p>
+        <div class="more-docs">
+          <a href="coverage.html">Explore coverage</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/availability.md">Provider availability</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/cache-import.md">Import a cache</a>
+        </div>
+      </section>
+      <section id="studio" tabindex="-1">
+        <h2><a href="#studio">Local Radio Studio</a></h2>
+        <p>Run Studio on your computer to search and edit session audio alongside Replay. Install the free f1radio package, then run the following commands.</p>
+        <pre><code>python -m pip install f1radio
+f1radio studio</code></pre>
+        <p>Open one or more audio files in the local page to import recordings you already have. They stay in your browser and are not uploaded.</p>
+        <p>To retrieve and cache a session’s recordings, name the race, driver and source and explicitly add <code>--download-audio</code>. This action sends requests to the selected provider and saves audio in your local f1radio cache.</p>
+        <pre><code>f1radio studio --year 2025 --race Australia --driver NOR --source merged --download-audio</code></pre>
+        <p>Radio listings and playback depend on the selected source. Check provider terms before use or sharing. Imported files and local transcripts stay on your device.</p>
+        <div class="more-docs">
+          <a href="studio.html">Open the web Studio</a>
+          <a href="replay.html">Open Replay</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/local-recordings.md">Attach local recordings</a>
+        </div>
+      </section>
+      <section id="transcription" tabindex="-1">
+        <h2><a href="#transcription">Transcribe and review</a></h2>
+        <p>Start with a timeline called <code>race.json</code> that points to audio you have permission to use. Install FFmpeg separately and put <code>ffmpeg</code> and <code>ffplay</code> on your PATH. Whisper requires a compatible PyTorch build.</p>
+        <pre><code>python -m pip install "f1radio[transcribe]"
+f1radio models doctor
+f1radio models fetch base.en</code></pre>
+        <p>Fetching the English model needs a connection. With the model installed, transcribe locally and check uncertain drafts against the recording.</p>
+        <pre><code>f1radio transcribe race.json --offline --library drafts
+f1radio review --uncertain --library drafts</code></pre>
+        <div class="more-docs">
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/models.md">Model setup</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/transcription.md">Transcription guide</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/review.md">Import and edit captions</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/quality.md">Check draft quality</a>
+        </div>
+      </section>
+      <section id="subtitles" tabindex="-1">
+        <h2><a href="#subtitles">Export subtitles</a></h2>
+        <p>Use the project saved by the <a href="#demo">offline demo</a>. Each pick lasts 2.5 seconds. With a quarter-second gap on the project clock, the second caption starts at 2.75 seconds.</p>
+        <pre><code>f1radio subtitles radio-demo/fuel.json --library radio-demo/drafts --clock project --gap 0.25 --format vtt -o radio-demo/spaced.vtt</code></pre>
+        <p>Choose <code>--format srt</code> and a new <code>.srt</code> filename for SubRip. Use a replay clock when captions must follow a synchronized race video.</p>
+        <div class="more-docs">
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/subtitles.md">Caption clocks and edit lists</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/projects.md">Project guide</a>
+        </div>
+      </section>
+      <section id="replay" tabindex="-1">
+        <h2><a href="#replay">Synchronize a replay</a></h2>
+        <p>Build a timeline from bundled Japan event references, set the UTC time of frame zero and stream timed markers as JSON Lines. This example works offline and contains no recordings.</p>
+        <pre><code>f1radio cues 2026 Japan -o japan.json
+f1radio sync japan.json --origin 2026-03-29T05:14:02.079Z -o replay.json
+f1radio timeline replay.json --jsonl</code></pre>
+        <p>Lap bookmarks need timestamps before they can appear in the stream. A publication timestamp can differ from the start of speech.</p>
+        <div class="more-docs">
+          <a href="replay.html">Explore replay</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/synchronization.md">Clock alignment</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/local-recordings.md">Attach local audio</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/queries.md">Frame queries</a>
+        </div>
+      </section>
+      <section id="cli" tabindex="-1">
+        <h2><a href="#cli">CLI reference</a></h2>
+        <p>Run <code>f1radio COMMAND --help</code> for arguments and defaults. For a nested command, add the subcommand before <code>--help</code>.</p>
+        <pre><code>f1radio --help
+f1radio search --help
+f1radio project inspect --help</code></pre>
+        <h3>Sessions</h3>
+        <dl>
+          <dt><code>coverage</code></dt><dd>List historical radio counts by session</dd>
+          <dt><code>sources</code></dt><dd>Compare historical radio indexes without audio</dd>
+          <dt><code>availability</code></dt><dd>Compare indexes and optionally sample audio</dd>
+          <dt><code>info</code></dt><dd>Show session info</dd>
+          <dt><code>download</code></dt><dd>Download and cache a session</dd>
+          <dt><code>export</code></dt><dd>Save filtered metadata without local paths</dd>
+          <dt><code>highlights</code></dt><dd>Match clips with nearby race events</dd>
+          <dt><code>moments</code></dt><dd>Group clips from different drivers by UTC time</dd>
+          <dt><code>cache</code></dt><dd>Manage local cache</dd>
+        </dl>
+        <h3>Replay</h3>
+        <dl>
+          <dt><code>cues</code></dt><dd>Inspect official video references or a community sheet</dd>
+          <dt><code>timing</code></dt><dd>Get 2026 Race timing from TracingInsights</dd>
+          <dt><code>timeline</code></dt><dd>Inspect a local radio JSON file offline</dd>
+          <dt><code>sync</code></dt><dd>Align a local timeline with the replay clock</dd>
+          <dt><code>match</code></dt><dd>Match timed markers to a local JSON array of events</dd>
+          <dt><code>attach</code></dt><dd>Bind a local MP3 to independent replay segments</dd>
+          <dt><code>share</code></dt><dd>Write a portable timing sheet without local audio paths</dd>
+          <dt><code>import-cache</code></dt><dd>Audit Race Replay caches and build a local timeline</dd>
+          <dt><code>verify</code></dt><dd>Check local timelines and MP3 caches offline</dd>
+        </dl>
+        <h3>Speech</h3>
+        <dl>
+          <dt><code>models</code></dt><dd>Prepare and verify local Whisper models</dd>
+          <dt><code>transcribe</code></dt><dd>Transcribe local clips or project picks offline</dd>
+          <dt><code>transcript</code></dt><dd>Review and exchange transcripts offline</dd>
+          <dt><code>review</code></dt><dd>Compare and verify competing radio drafts</dd>
+          <dt><code>duplicates</code></dt><dd>Report identical stored audio intervals</dd>
+          <dt><code>benchmark</code></dt><dd>Score local drafts and ranked search offline</dd>
+        </dl>
+        <h3>Search</h3>
+        <dl>
+          <dt><code>search</code></dt><dd>Search local transcripts offline</dd>
+          <dt><code>similar</code></dt><dd>Find related calls in other clips offline</dd>
+          <dt><code>alias</code></dt><dd>Manage personal spellings for ranked search</dd>
+          <dt><code>index</code></dt><dd>Maintain the local ranked search index</dd>
+          <dt><code>conversations</code></dt><dd>Group nearby radio calls across channels</dd>
+        </dl>
+        <h3>Editing</h3>
+        <dl>
+          <dt><code>project</code></dt><dd>Edit and resolve an ordered shortlist offline</dd>
+          <dt><code>subtitles</code></dt><dd>Export stored captions offline</dd>
+          <dt><code>edit-list</code></dt><dd>Export project source and edit times</dd>
+        </dl>
+        <h3>Tools</h3>
+        <dl>
+          <dt><code>demo</code></dt><dd>Try offline search and captions on five fictional calls</dd>
+          <dt><code>tui</code></dt><dd>Browse and play clips in the terminal (tui extra)</dd>
+          <dt><code>schema</code></dt><dd>Print offline JSON Schema for f1radio</dd>
+        </dl>
+        <div class="more-docs">
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/usage.md">Full user guide</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/transcript-browser.md">Terminal shortcuts</a>
+        </div>
+      </section>
+      <section id="python" tabindex="-1">
+        <h2><a href="#python">Python API</a></h2>
+        <p>Open the <a href="#demo">saved demo</a> with <code>TranscriptStore</code>. Sort ranked results by marker time before turning them into project picks.</p>
+        <pre><code>from f1radio import Project, TranscriptStore, ranked_search
+from f1radio import render_subtitles, subtitle_cues
+
+store = TranscriptStore("radio-demo/drafts")
+hits = ranked_search("save fuel", store=store, limit=2)
+ordered = sorted(hits, key=lambda hit: hit.marker_utc)
+cut = Project("Fuel saving", [hit.pick() for hit in ordered])
+cues = subtitle_cues(cut, store, clock="project")
+print(render_subtitles(cues, "srt"))</code></pre>
+        <p>For a player, load the <a href="#replay">synchronized replay</a>. The interval excludes the previous frame and includes the current frame. On seek, replace the visible history with <code>visible_at_elapsed(seconds)</code>.</p>
+        <pre><code>from f1radio import RadioTimeline
+
+timeline = RadioTimeline.from_file("replay.json")
+for clip in timeline.between_elapsed(2048.920, 2048.921):
+    print(clip.driver, clip.timing_basis, clip.clip_id)</code></pre>
+        <div class="more-docs">
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/integration.md">Application integration</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/conversations.md">Group conversations</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/index.md">Maintain search indexes</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/migration.md">Migration guide</a>
+        </div>
+      </section>
+      <section id="troubleshooting" tabindex="-1">
+        <h2><a href="#troubleshooting">Troubleshooting</a></h2>
+        <h3>Command not found</h3>
+        <p>Activate the environment where you installed f1radio. Run <code>python -m pip show f1radio</code> there to check the installation.</p>
+        <h3>Zero clips or an unknown count</h3>
+        <p>Zero means a successful lookup returned no usable clips. A question mark means the count is unknown. Check provider status. For HTTP 429, wait for the retry interval. For 401 or 403, stop and check access.</p>
+        <h3>Offline export fails</h3>
+        <p>Coverage caches the index. Lap and event filters need extra data. Run a full metadata export online first, then reuse the same session key and cache directory offline.</p>
+        <h3>Markers appear but nothing plays</h3>
+        <p>Portable timelines omit local paths. Attach an authorized MP3 and explicitly select a clip for playback. Check that <code>ffplay</code> is available for bounded segments.</p>
+        <div class="more-docs">
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/troubleshooting.md">Diagnostic steps</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/benchmark.md">Test local drafts</a>
+          <a href="https://github.com/4f4d/f1radio/blob/main/docs/vocabulary.md">Racing terms</a>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<footer class="shell page-end">
+  <a href="./">f1radio</a>
+  <a href="docs.html">Documentation</a>
+  <a href="films.html">Films and credits</a>
+  <a href="changelog.html">Changelog</a>
+  <a href="https://pypi.org/project/f1radio/">PyPI</a>
+  <a href="https://github.com/4f4d/f1radio">GitHub</a>
+</footer>
+</body>
+</html>
