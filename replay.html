@@ -13,12 +13,12 @@
     <link rel="icon" type="image/svg+xml" href="assets/mark.svg" />
     <script src="theme.js?v=220"></script>
     <link rel="stylesheet" href="assets/font.css?v=public-sans" />
-    <link rel="stylesheet" href="style.css?v=220" />
-    <link rel="stylesheet" href="app.css?v=220" />
-    <link rel="stylesheet" href="replay.css?v=220-2" />
+    <link rel="stylesheet" href="style.css?v=220-3" />
+    <link rel="stylesheet" href="app.css?v=220-3" />
+    <link rel="stylesheet" href="replay.css?v=220-3" />
     <script defer src="app.js?v=220"></script>
     <script defer src="session.js?v=220"></script>
-    <script defer src="replay.js?v=220"></script>
+    <script defer src="replay.js?v=220-3"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -90,8 +90,8 @@
     <main class="shell" id="main">
       <h1>Race replay</h1>
       <p class="intro">
-        Load radio stored on your device. Seek the session clock, compare
-        drivers and adjust timing without uploading audio.
+        Import local radio, align its timing, and compare drivers on one
+        replay clock. Audio stays on your device.
       </p>
       <div id="session-picker" aria-label="Choose a race session"></div>
       <noscript
@@ -185,6 +185,7 @@
             <input
               type="range"
               id="position"
+              class="media-range"
               min="0"
               max="210"
               step="0.1"
@@ -239,6 +240,7 @@
               ><input
                 type="range"
                 id="offset"
+                class="media-range"
                 min="-30"
                 max="30"
                 step="0.1"

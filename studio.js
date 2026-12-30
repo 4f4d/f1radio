@@ -119,7 +119,10 @@
         : example.textContent;
       example.setAttribute("aria-pressed", sample === value.toLowerCase());
     }
+    if (playback?.button) pause();
     const results = $("studio-results");
+    const from = document.activeElement?.closest(".library-row");
+    const focused = from && Array.from(results.children).indexOf(from);
     results.replaceChildren();
     for (const call of calls) {
       const range = match(call.text, terms);
@@ -142,6 +145,8 @@
         addCalls([call]),
       );
       if (cut.some((item) => item.call === call)) {
+        check.checked = true;
+        check.setAttribute("aria-label", "Already in cut at " + call.time);
         add.disabled = true;
         add.textContent = "In cut";
         add.setAttribute("aria-label", call.time + " in cut");
@@ -151,6 +156,15 @@
         add.disabled = true;
         add.textContent = "No audio";
       }
+      const audition = button(
+        "",
+        "Listen to original call at " + call.time,
+        (event) => listen(call, event.currentTarget),
+      );
+      audition.className = "audition";
+      audition.title = "Play or stop original recording";
+      audition.disabled = !call.src;
+      audition.setAttribute("aria-pressed", "false");
       const choice = element("label");
       choice.append(check);
       info.append(
@@ -167,6 +181,7 @@
             " s",
           "studio-meta",
         ),
+        audition,
         add,
       );
       const line = element("p");
@@ -180,6 +195,11 @@
       } else line.textContent = call.text || call.filename || "No transcript";
       row.append(info, line, element("p", callContext(call), "studio-meta"));
       results.append(row);
+    }
+    if (from) {
+      const target =
+        results.children[focused]?.querySelector(".audition:enabled");
+      (target || query).focus({ preventScroll: true });
     }
     const count = results.childElementCount;
     $("count").textContent = count + " of " + calls.length + " calls";
@@ -207,7 +227,8 @@
       action.textContent = selected.size
         ? "Add " + selected.size + " selected"
         : "Add selected";
-      action.disabled = !selected.size;
+      action.disabled = action.hidden = !selected.size;
+      $("session-meta").hidden = !!selected.size;
       $("clear-selected").hidden = !selected.size;
     }
   }
@@ -237,18 +258,26 @@
         Math.random().toString(36).slice(2, 10),
       call,
       start: 0,
-      end: Math.min(call.duration_seconds * 1000, cue + 400),
+      end: Math.round(Math.min(call.duration_seconds * 1000, cue + 400)),
       text: call.text || "",
       gain: 1,
     };
   }
 
-  function reset() {
-    remember();
+  function reset(initial = false) {
+    if (!initial) remember();
+    position = 0;
+    active = null;
     cut = session?.demo
       ? calls.filter((call) => match(call.text, ["back", "straight"])).map(pick)
       : [];
-    render(session.demo ? "Sample cut restored" : "Cut cleared");
+    render(
+      initial
+        ? "Loaded " + calls.length + " calls"
+        : session.demo
+          ? "Sample cut restored"
+          : "Cut cleared",
+    );
   }
 
   function adjust(item, action) {
@@ -264,130 +293,225 @@
     );
     const row = $("sequence").children[Math.min(target, cut.length - 1)];
     if (!row) return query.focus();
-    const control =
-      row.querySelectorAll("button")[action === -1 ? 0 : action === 1 ? 1 : 2];
+    const control = row.querySelectorAll(".studio-tools button")[
+      action === -1 ? 0 : action === 1 ? 1 : 2
+    ];
     (control.disabled ? row : control).focus();
   }
 
+  // The canvas, grips, masks and playhead all use the same source interval.
+  // Native ranges handle keyboard/AT input. Their browser-specific thumb
+  // travel must never determine a cut point's position on the waveform.
+  const waveObserver = new ResizeObserver((entries) => {
+    for (const { target } of entries) drawWave(target);
+  });
+  const sourceLength = (item) => millis(item.call.duration_seconds);
+  const percent = (value, total) => (total ? (value * 100) / total : 0) + "%";
+
+  function drawWave(canvas) {
+    if (!canvas.isConnected) return;
+    const box = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(box.width * dpr);
+    canvas.height = Math.round(box.height * dpr);
+    const g = canvas.getContext("2d");
+    const peaks = canvas.peaks;
+    if (!peaks || !canvas.width) return;
+    g.scale(dpr, dpr);
+    const max = Math.max(1, ...peaks);
+    const columns = Math.max(1, Math.floor(box.width / 3));
+    g.fillStyle = "#8de3c2";
+    for (let i = 0; i < columns; i++) {
+      const from = Math.floor((i * peaks.length) / columns);
+      const to = Math.ceil(((i + 1) * peaks.length) / columns);
+      let peak = 0;
+      for (let j = from; j < to; j++) peak = Math.max(peak, peaks[j]);
+      const height = Math.max(2, ((box.height - 6) * peak) / max);
+      g.fillRect(
+        (i * box.width) / columns,
+        (box.height - height) / 2,
+        2,
+        height,
+      );
+    }
+  }
+
+  function setTrim(item, key, value, first) {
+    if (!Number.isFinite(value)) return false;
+    const low = key === "start" ? 0 : item.start + 20;
+    const high = key === "start" ? item.end - 20 : sourceLength(item);
+    const next = Math.max(low, Math.min(high, Math.round(value)));
+    if (next === item[key]) return false;
+    if (first) remember();
+    item[key] = next;
+    layout(item);
+    return true;
+  }
+
+  // Preserve full file lengths (MP3s often end between hundredths) without
+  // adding an extra digit to every time label.
+  const trimSeconds = (ms) => (ms / 1000).toFixed(ms % 10 ? 3 : 2);
+  function nudge(item, key, control) {
+    control.addEventListener("keydown", (event) => {
+      const sign = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[
+        event.key
+      ];
+      if (
+        !sign ||
+        (control.type === "number" &&
+          ["ArrowRight", "ArrowLeft"].includes(event.key))
+      )
+        return;
+      event.preventDefault();
+      const current =
+        control.type === "number" ? millis(control.valueAsNumber) : item[key];
+      setTrim(item, key, current + sign * (event.shiftKey ? 100 : 10), true);
+    });
+  }
   function trimInput(item, key, label) {
     const wrapper = element("label", label);
     const input = element("input");
     input.type = "number";
-    input.step = "0.01";
-    item[key + "Input"] = input;
-    input.value = seconds(item[key]);
+    input.step = "0.001";
+    input.inputMode = "decimal";
     input.setAttribute("aria-label", label + " seconds for " + item.call.time);
-    input.addEventListener("change", () => {
-      const min = key === "start" ? 0 : item.start + 20;
-      const max =
-        key === "start" ? item.end - 20 : item.call.duration_seconds * 1000;
-      const next = Math.round(input.valueAsNumber * 100) * 10;
-      if (Number.isFinite(next) && next !== item[key]) {
-        remember();
-        item[key] = Math.max(min, Math.min(max, next));
-      }
-      input.value = seconds(item[key]);
-      layout();
-      drawWave(item, wrapper.closest("li").querySelector("canvas"));
+    item[key + "Input"] = input;
+    nudge(item, key, input);
+    input.onchange = () => {
+      setTrim(item, key, millis(input.valueAsNumber), true);
+      input.value = trimSeconds(item[key]);
       $("notice").textContent = label + " set to " + input.value + " seconds";
-    });
+    };
     wrapper.append(input);
     return wrapper;
   }
 
-  function drawWave(item, canvas) {
-    if (!canvas) return;
-    const ratio = window.devicePixelRatio || 1,
-      box = canvas.getBoundingClientRect();
-    const width = Math.max(1, Math.round(box.width * ratio)),
-      height = Math.round(58 * ratio);
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-    const g = canvas.getContext("2d");
-    g.clearRect(0, 0, width, height);
-    g.fillStyle = "#202a31";
-    g.fillRect(0, 0, width, height);
-    const peaks = item.call.waveform;
-    if (peaks) {
-      g.fillStyle = "#82dabb";
-      const step = Math.max(1, Math.floor(peaks.length / (width / 3)));
-      for (let x = 0; x < peaks.length; x += step) {
-        const h = Math.max(1, (peaks[x] / 255) * height * 0.86);
-        g.fillRect(
-          (x / peaks.length) * width,
-          (height - h) / 2,
-          Math.max(1, 2 * ratio),
-          h,
-        );
+  function syncTrim(item) {
+    const total = sourceLength(item);
+    for (const key of ["start", "end"]) {
+      const start = key === "start";
+      const min = start ? 0 : item.start + 20;
+      const max = start ? item.end - 20 : total;
+      for (const control of [item[key + "Input"], item[key + "Range"]]) {
+        control.min = trimSeconds(min);
+        control.max = trimSeconds(max);
+        control.value = trimSeconds(item[key]);
       }
+      item[key + "Range"].setAttribute(
+        "aria-valuetext",
+        trimSeconds(item[key]) + " seconds",
+      );
+      item.track.style.setProperty("--" + key, percent(item[key], total));
     }
-    const left = (item.start / (item.call.duration_seconds * 1000)) * width;
-    const right = (item.end / (item.call.duration_seconds * 1000)) * width;
-    g.fillStyle = "#07101499";
-    g.fillRect(0, 0, left, height);
-    g.fillRect(right, 0, width - right, height);
-    g.strokeStyle = "#f47561";
-    g.lineWidth = 2 * ratio;
-    g.beginPath();
-    g.moveTo(left, 0);
-    g.lineTo(left, height);
-    g.moveTo(right, 0);
-    g.lineTo(right, height);
-    g.stroke();
+    item.span.textContent = seconds(item.end - item.start) + " s";
   }
 
   function waveform(item) {
-    const wrap = element("div", undefined, "wave-wrap"),
-      canvas = element("canvas");
+    const wrap = element("div", undefined, "wave-wrap");
+    const track = element("div", undefined, "wave-track");
+    const canvas = element("canvas");
+    item.track = track;
     canvas.setAttribute("aria-hidden", "true");
-    wrap.append(canvas);
+    track.append(canvas, element("span", undefined, "wave-selection"));
+    wrap.append(track);
     for (const key of ["start", "end"]) {
+      const grip = element("span", undefined, "grip grip-" + key);
       const input = element("input");
       input.type = "range";
-      input.min = key === "start" ? "0" : seconds(item.start + 20);
-      input.max =
-        key === "start"
-          ? seconds(item.end - 20)
-          : seconds(item.call.duration_seconds * 1000);
-      input.step = "0.01";
-      input.value = seconds(item[key]);
+      input.step = "0.001";
       input.setAttribute(
         "aria-label",
         (key === "start" ? "In" : "Out") +
           " point for " +
-          item.call.driver +
+          (item.call.driver || "call") +
           " at " +
           item.call.time,
       );
+      input.setAttribute("aria-describedby", "trim-help");
       item[key + "Range"] = input;
-      let dragging = false;
-      input.addEventListener("change", () => {
-        dragging = false;
-      });
-      input.addEventListener("input", () => {
-        const value = millis(input.valueAsNumber);
-        const next =
-          key === "start"
-            ? Math.min(value, item.end - 20)
-            : Math.max(value, item.start + 20);
-        if (next !== item[key]) {
-          if (!dragging) remember();
-          dragging = true;
-          item[key] = next;
-          layout();
-          drawWave(item, canvas);
-        }
-      });
-      wrap.append(input);
+      nudge(item, key, input);
+      let adjusting = false;
+      input.oninput = () => {
+        if (setTrim(item, key, millis(input.valueAsNumber), !adjusting))
+          adjusting = true;
+      };
+      input.onchange = input.onblur = () => {
+        adjusting = false;
+      };
+      grip.append(input);
+      track.append(grip);
     }
-    drawWave(item, canvas);
-    if (item.call.src)
+    item.cursor = element("span", undefined, "wave-cursor");
+    item.cursor.hidden = true;
+    track.append(item.cursor);
+    // Grips extend outwards. Even for a 20 ms selection the hit areas
+    // stay on opposite sides and neither grip clips at the file boundary.
+    let drag;
+    wrap.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0 || drag) return;
+      const rect = track.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const length = sourceLength(item);
+      const left = (rect.width * item.start) / length,
+        right = (rect.width * item.end) / length;
+      const start = x < (left + right) / 2;
+      const key = start ? "start" : "end",
+        delta = x - (start ? left : right);
+      const hit = start
+        ? delta >= -32 && delta <= 12
+        : delta >= -12 && delta <= 32;
+      drag = {
+        id: e.pointerId,
+        x: e.clientX,
+        key: hit ? key : null,
+        origin: item[key],
+        scale: length / rect.width,
+        changed: false,
+      };
+      wrap.setPointerCapture(e.pointerId);
+      if (hit) {
+        item[key + "Range"].focus({ preventScroll: true });
+        wrap.dataset.drag = key;
+      }
+    };
+    wrap.onpointermove = (e) => {
+      if (e.pointerId !== drag?.id || !drag.key) return;
+      const ms = drag.origin + (e.clientX - drag.x) * drag.scale;
+      if (!drag.changed && Math.abs(e.clientX - drag.x) < 1) return;
+      const rounded =
+        ms >= sourceLength(item)
+          ? sourceLength(item)
+          : Math.round(ms / 10) * 10;
+      if (setTrim(item, drag.key, rounded, !drag.changed)) drag.changed = true;
+    };
+    wrap.onpointerup = (e) => {
+      if (e.pointerId !== drag?.id) return;
+      if (!drag.key && Math.abs(drag.x - e.clientX) < 7) {
+        const point =
+          (e.clientX - track.getBoundingClientRect().left) * drag.scale;
+        if (point >= item.start && point < item.end)
+          previewClip(item, point - item.start);
+      }
+      if (drag.changed)
+        $("notice").textContent = "Trimmed to " + item.span.textContent;
+    };
+    wrap.onlostpointercapture = () => {
+      drag = null;
+      delete wrap.dataset.drag;
+    };
+    waveObserver.observe(canvas);
+    if (item.call.waveform) canvas.peaks = item.call.waveform;
+    else if (item.call.src)
       buffer(item.call)
-        .then(() => drawWave(item, canvas))
+        .then(() => {
+          canvas.peaks = item.call.waveform;
+          drawWave(canvas);
+        })
         .catch(() => {
+          if (!canvas.isConnected) return;
           if (item.call.quality !== "missing") item.call.quality = "corrupt";
+          $("audio-error").textContent =
+            "Couldn’t load audio for the call at " + item.call.time + ".";
           search();
         });
     return wrap;
@@ -395,11 +519,13 @@
 
   function render(message) {
     search();
+    waveObserver.disconnect();
     const sequence = $("sequence");
     sequence.replaceChildren();
     cut.forEach((item, i) => {
       const { call } = item;
       const row = element("li");
+      item.row = row;
       row.tabIndex = -1;
       const head = element("div", undefined, "studio-line");
       const actions = element("div", undefined, "studio-tools");
@@ -416,9 +542,24 @@
         down,
         button("Remove", "Remove " + call.time, () => adjust(item, 0)),
       );
-      head.append(element("strong", i + 1 + " / " + call.time), actions);
+      const name = element(
+        "strong",
+        String(i + 1).padStart(2, "0") +
+          (call.driver ? "  " + call.driver : ""),
+      );
+      name.append(element("span", " " + call.time, "source-time"));
+      item.listen = button("", "Play trimmed clip " + name.textContent, () => {
+        if (playback?.clip === item) pause();
+        else previewClip(item, 0);
+      });
+      item.listen.className = "audition clip-play";
+      item.listen.setAttribute("aria-pressed", "false");
+      item.listen.title = "Play or stop this clip";
+      item.listen.append(name);
+      head.append(item.listen, actions);
       const trim = element("div", undefined, "studio-tools trim");
-      item.span = element("span", "", "studio-meta");
+      item.span = element("span", "", "clip-length");
+      item.span.title = "Trimmed duration";
       trim.append(
         trimInput(item, "start", "In"),
         trimInput(item, "end", "Out"),
@@ -433,89 +574,114 @@
         "aria-label",
         "Transcript for " + call.driver + " at " + call.time,
       );
-      transcript.addEventListener("change", () => {
-        remember();
+      let edited = false;
+      transcript.oninput = () => {
+        if (!edited) remember();
+        edited = true;
         item.text = transcript.value;
-        layout();
-        for (const action of document.querySelectorAll(
-          '[data-format="srt"],[data-format="vtt"]',
-        )) {
-          action.disabled = !cut.some((row) => row.text.trim());
-          action.title = action.disabled
-            ? "Enter a caption to export subtitles"
-            : "";
-        }
-        $("notice").textContent = "Transcript updated";
-      });
-      row.append(head, transcript, waveform(item), trim);
+        if (active === item) seek(position);
+        captionControls();
+      };
+      transcript.onblur = () => {
+        edited = false;
+      };
+      const label = element("label", "Caption", "caption-field");
+      label.append(transcript);
+      const wave = waveform(item);
+      const ruler = element("div", undefined, "wave-ruler");
+      ruler.setAttribute("aria-hidden", "true");
+      for (let n = 0; n <= 4; n++)
+        ruler.append(element("span", seconds((sourceLength(item) * n) / 4)));
+      row.append(head, wave, ruler, trim, label);
       sequence.append(row);
     });
     $("empty").hidden = !!cut.length;
     $("downloads").hidden = !cut.length;
-    for (const action of document.querySelectorAll(
-      '[data-format="srt"],[data-format="vtt"]',
-    )) {
-      action.disabled = !cut.some((item) => item.text.trim());
-      action.title = action.disabled
-        ? "Enter a caption to export subtitles"
-        : "";
-    }
+    $("save-project").disabled = !cut.length;
+    $("trim-help").hidden = !cut.length;
+    $("reset").disabled = !session.demo && !cut.length;
+    document.querySelector(".monitor").hidden = !cut.length;
+
     play.disabled = scrub.disabled = !cut.length;
     $("notice").textContent = message;
     layout();
     historyButtons();
   }
 
-  // Work in integer milliseconds. The film's 400 ms tail is part of the
-  // source trim, so adjacent edit rows share a boundary.
-  function layout() {
+  function captionControls() {
+    const enabled = cut.some(
+      (row) => row.text.trim() && row.captionEnd > row.at,
+    );
+    $("caption-hint").hidden = enabled;
+    for (const action of document.querySelectorAll(
+      '[data-format="srt"],[data-format="vtt"]',
+    ))
+      action.disabled = !enabled;
+  }
+
+  // Recompute edit times in ms, retaining the source time under the playhead.
+  let position = 0,
+    active = null,
+    sourcePosition = 0;
+  function layout(changed) {
     pause();
     duration = 0;
-    $("segments").replaceChildren();
+    const anchor = active && cut.find((item) => item.id === active.id);
     for (const item of cut) {
-      item.startInput.min = "0";
-      item.startInput.max = seconds(item.end - 20);
-      item.endInput.min = seconds(item.start + 20);
-      item.endInput.max = seconds(item.call.duration_seconds * 1000);
-      if (item.startRange) {
-        item.startRange.min = "0";
-        item.startRange.max = seconds(item.call.duration_seconds * 1000);
-        item.startRange.value = seconds(item.start);
-      }
-      if (item.endRange) {
-        item.endRange.min = "0";
-        item.endRange.max = seconds(item.call.duration_seconds * 1000);
-        item.endRange.value = seconds(item.end);
-      }
-      item.startInput.value = seconds(item.start);
-      item.endInput.value = seconds(item.end);
+      if (!changed || changed === item) syncTrim(item);
       item.at = duration;
       duration += item.end - item.start;
       item.until = duration;
-      const cue = Number.isFinite(item.call.cue)
-        ? item.call.cue
-        : item.call.end * 1000;
       item.captionEnd =
-        item.at + Math.max(0, Math.min(cue, item.end) - item.start);
-      item.span.textContent = seconds(item.at) + "–" + seconds(duration) + " s";
-      const segment = element("span");
-      segment.style.flex = String(item.end - item.start);
-      $("segments").append(segment);
+        item.at + Math.max(0, Math.min(item.call.cue, item.end) - item.start);
     }
     scrub.max = seconds(duration);
     $("duration").textContent = seconds(duration) + " s";
-    seek(0);
+    captionControls();
+    seek(
+      anchor
+        ? anchor.at +
+            Math.max(0, Math.min(sourcePosition, anchor.end - 1) - anchor.start)
+        : Math.min(position, duration),
+    );
   }
 
   function seek(ms) {
-    const index = cut.findIndex((item) => item.at <= ms && ms < item.until);
-    const active = cut[index];
-    $("caption").textContent =
-      active && ms < active.captionEnd ? active.text : "";
-    $("position").textContent = seconds(ms) + " s";
-    scrub.value = seconds(ms);
-    Array.from($("segments").children).forEach((node, i) =>
-      node.classList.toggle("current", i === index),
+    position = Math.min(duration, Math.max(0, Math.round(ms)));
+    const index = cut.findIndex((item) => item.until > position);
+    const current = cut[index];
+    if (active && active !== current) {
+      active.cursor.hidden = true;
+      active.row.removeAttribute("data-current");
+    }
+    if (current !== active || !current) $("caption").scrollTop = 0;
+    active = current;
+    if (active) {
+      sourcePosition = position - active.at + active.start;
+      active.cursor.hidden = false;
+      active.cursor.style.left = percent(sourcePosition, sourceLength(active));
+      if (!active.row.hasAttribute("data-current"))
+        active.row.dataset.current = "";
+    }
+    const title = active
+      ? "Clip " +
+        (index + 1) +
+        " / " +
+        cut.length +
+        (active.call.driver ? " · " + active.call.driver : "")
+      : cut.length
+        ? "End of cut"
+        : "Preview";
+    if ($("now-playing").textContent !== title)
+      $("now-playing").textContent = title;
+    const text = active && position < active.captionEnd ? active.text : "";
+    if ($("caption").textContent !== text) $("caption").textContent = text;
+    $("position").textContent = seconds(position);
+    scrub.value = seconds(position);
+    scrub.style.setProperty("--progress", percent(position, duration));
+    scrub.setAttribute(
+      "aria-valuetext",
+      seconds(position) + " of " + seconds(duration) + " seconds",
     );
   }
 
@@ -523,8 +689,40 @@
     if (!playback) return;
     cancelAnimationFrame(playback.frame);
     for (const node of playback.sources) node.stop();
+    playback.button?.setAttribute("aria-pressed", "false");
+    playback.clip?.listen.setAttribute("aria-pressed", "false");
     playback = null;
     play.textContent = "Play";
+    play.removeAttribute("data-playing");
+  }
+
+  async function listen(call, control) {
+    const stopping = playback?.button === control;
+    pause();
+    if (stopping) return;
+    const audition = { sources: [], button: control };
+    playback = audition;
+    control.setAttribute("aria-pressed", "true");
+    $("audio-error").textContent = "";
+    try {
+      context ??= new AudioContext();
+      await context.resume();
+      const audio = await buffer(call);
+      if (playback !== audition) return;
+      const node = context.createBufferSource();
+      node.buffer = audio;
+      node.connect(context.destination);
+      node.onended = () => {
+        if (playback === audition) pause();
+      };
+      node.start();
+      audition.sources.push(node);
+    } catch {
+      if (playback !== audition) return;
+      pause();
+      $("audio-error").textContent =
+        "Couldn’t play the recording at " + call.time + ".";
+    }
   }
 
   async function buffer(call) {
@@ -536,6 +734,7 @@
     }
     if (pending.has(call)) return pending.get(call);
     context ??= new AudioContext();
+    const owner = session;
     const needsDuration = !(call.duration_seconds > 0);
     const slot = async () => {
       if (decoding >= 3)
@@ -561,6 +760,7 @@
     } finally {
       pending.delete(call);
     }
+    if (owner !== session) return audio;
     buffers.set(call, audio);
     while (buffers.size > 10) buffers.delete(buffers.keys().next().value);
     let peak = 0;
@@ -589,21 +789,31 @@
       layout();
     }
     call.quality = peak < 0.002 ? "silent" : "ok";
-    search();
+    if (needsDuration || call.quality === "silent") search();
     return audio;
   }
 
-  async function preview() {
-    if (playback) return pause();
-    const session = { sources: [] };
+  function previewClip(item, offset) {
+    pause();
+    seek(item.at + Math.min(Math.round(offset), item.end - item.start - 1));
+    preview(item);
+  }
+
+  async function preview(clip = null) {
+    if (playback?.button) pause();
+    if (!duration || playback) return pause();
+    const session = { sources: [], clip };
+    const stopAt = clip?.until ?? duration;
+    clip?.listen.setAttribute("aria-pressed", "true");
     playback = session;
     play.textContent = "Pause";
+    play.dataset.playing = "";
     $("audio-error").textContent = "";
     try {
       context ??= new AudioContext();
       await context.resume();
-      const start = millis(scrub.value) >= duration ? 0 : millis(scrub.value);
-      const queue = cut.filter((item) => item.until > start);
+      const start = position >= duration ? 0 : position;
+      const queue = clip ? [clip] : cut.filter((item) => item.until > start);
       const decoded = await Promise.all(queue.map((item) => buffer(item.call)));
       if (session !== playback) return;
       const origin = context.currentTime + 0.03;
@@ -623,8 +833,8 @@
       function tick() {
         const now =
           start + Math.max(0, millis(context.currentTime - origin) * speed);
-        seek(Math.min(now, duration));
-        if (now >= duration) pause();
+        seek(Math.min(now, stopAt));
+        if (now >= stopAt) pause();
         else session.frame = requestAnimationFrame(tick);
       }
       tick();
@@ -847,6 +1057,7 @@
     );
     link.download = "f1radio-cut." + format;
     link.click();
+    $("notice").textContent = "Download requested for " + link.download;
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   }
 
@@ -862,9 +1073,10 @@
   $("redo").onclick = redo;
   $("speed").onchange = (event) => {
     speed = Number(event.target.value) || 1;
-    if (playback) {
+    if (playback && !playback.button) {
+      const clip = playback.clip;
       pause();
-      preview();
+      preview(clip);
     }
   };
   $("edl").onclick = () => {
@@ -872,6 +1084,7 @@
     link.href = URL.createObjectURL(new Blob([edl()], { type: "text/plain" }));
     link.download = "f1radio-cut.edl";
     link.click();
+    $("notice").textContent = "Download requested for " + link.download;
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
   $("save-project").onclick = () => {
@@ -903,6 +1116,7 @@
     );
     link.download = "f1radio-project.json";
     link.click();
+    $("notice").textContent = "Download requested for " + link.download;
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
   $("open-project-file").onchange = async (event) => {
@@ -971,11 +1185,17 @@
     search();
   };
   query.oninput = search;
-  $("reset").onclick = reset;
-  play.onclick = preview;
+  $("reset").onclick = () => reset();
+  play.onclick = () => preview();
+  let resume = false;
   scrub.oninput = () => {
+    resume ||= !!playback && !playback.button;
     pause();
     seek(millis(scrub.value));
+  };
+  scrub.onchange = () => {
+    if (resume) preview();
+    resume = false;
   };
   window.addEventListener("pagehide", pause);
   for (const action of document.querySelectorAll("[data-format]")) {
@@ -986,7 +1206,7 @@
     if (
       event.defaultPrevented ||
       event.target.closest(
-        "dialog,input,textarea,select,[contenteditable=true]",
+        "dialog,input:not([type=range]),textarea,select,[contenteditable=true]",
       )
     )
       return;
@@ -995,7 +1215,7 @@
       event.shiftKey ? redo() : undo();
     }
     if (event.target.closest("button,a")) return;
-    if (event.key === " ") {
+    if (event.key === " " && !event.repeat) {
       event.preventDefault();
       preview();
     }
@@ -1004,6 +1224,10 @@
   function ready(data) {
     pause();
     session = data;
+    position = 0;
+    active = null;
+    resume = false;
+    waveObserver.disconnect();
     cut = [];
     buffers.clear();
     pending = new WeakMap();
@@ -1042,6 +1266,8 @@
       history.replaceState(null, "", url);
     }
     if (!calls.length) {
+      $("studio-results").replaceChildren();
+      $("sequence").replaceChildren();
       $("loading").hidden = false;
       $("loading").textContent =
         "Choose a local session or open recordings to begin editing.";
@@ -1055,8 +1281,7 @@
       : calls.filter((c) => c.src && c.duration_seconds).length + " with audio";
     $("examples").hidden = !data.demo;
     $("reset").textContent = data.demo ? "Restore sample cut" : "Clear cut";
-    render("Loaded " + calls.length + " calls");
-    if (data.demo) reset();
+    reset(true);
   }
   window.radioSession.onChange(ready);
 })();
