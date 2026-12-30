@@ -82,7 +82,8 @@ function draw(seconds) {
     cueButtons.forEach(button => button.removeAttribute("aria-current"));
     active?.setAttribute("aria-current", "true");
   }
-  seek.style.setProperty("--played", (100 * t / Number(seek.max)) + "%");
+  const progress = Math.min(100, Math.max(0, 100 * t / Number(seek.max)));
+  seek.style.setProperty("--progress", progress.toFixed(2) + "%");
   counter.textContent = t.toFixed(2) + " / " + Number(seek.max).toFixed(2) + " s";
   const channel = document.querySelector("#channel").textContent;
   seek.setAttribute("aria-valuetext", t.toFixed(2) + " seconds of " + seek.max + ", " + (channel || "gap"));
@@ -343,8 +344,7 @@ const chapters = cinema.querySelector(".chapters");
 const cues = [...chapters.querySelectorAll("button")];
 let currentChapter;
 
-function updateChapter() {
-  const time = player.hidden || film.ended ? -1 : film.currentTime;
+function updateChapter(time = player.hidden || film.ended ? -1 : film.currentTime) {
   const active = cues.findLast(cue => Number(cue.dataset.start) <= time);
   if (active === currentChapter) return;
   currentChapter?.removeAttribute("aria-current");
@@ -358,6 +358,7 @@ function playFilm(start) {
   player.hidden = false;
   player.open = true;
   film.currentTime = start;
+  updateChapter(start);
   film.play().catch(() => {
     // Keep the native controls available if playback needs another gesture.
   });
@@ -384,7 +385,10 @@ for (const cue of cues) {
   cue.addEventListener("click", () => playFilm(Number(cue.dataset.start)));
 }
 chapters.hidden = false;
-film.addEventListener("timeupdate", updateChapter);
+for (const event of ["timeupdate", "seeking", "seeked", "ended"]) {
+  film.addEventListener(event, () => updateChapter());
+}
+film.addEventListener("loadedmetadata", () => updateChapter());
 const expand = player.querySelector(".expand");
 const transcript = player.querySelector(".read-film");
 const spoken = document.querySelector("#spoken");
