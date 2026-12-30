@@ -3,7 +3,7 @@
 // Installed on request only. The offline copy is a snapshot of public files.
 // No request URLs, searches, user files or provider responses are added at runtime.
 const prefix = "f1radio-static-" + self.registration.scope + "-";
-const cacheName = prefix + "2.2.0";
+const cacheName = prefix + "2.2.0-2";
 const pages = ["index", "coverage", "developers", "replay", "studio", "docs", "films", "changelog"];
 const scripts = ["app", "main", "theme", "coverage", "developers", "docs", "session", "replay", "studio"];
 const files = [
