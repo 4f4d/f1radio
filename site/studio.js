@@ -178,7 +178,7 @@
             " · " +
             (call.driver ? call.driver + " · " : "") +
             seconds(call.duration_seconds * 1000) +
-            " s",
+            "\u00a0s",
           "studio-meta",
         ),
         audition,

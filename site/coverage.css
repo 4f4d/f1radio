@@ -29,7 +29,7 @@
 #counts i { width: 100%; height: 12px; background: #28343c }
 #counts i::before { content: ""; display: block; height: 100%; width: var(--width); background: var(--mint) }
 #counts button:is(:hover,[aria-pressed=true]) i::before { background: var(--salmon) }
-#counts button[aria-pressed=true] span { text-decoration: underline 2px; text-underline-offset: 4px }
+#counts button[aria-pressed=true] span { color: #10171c; background: var(--salmon); border-radius: 3px; box-shadow: 0 0 0 2px var(--salmon) }
 #counts button:focus-visible, #counts a:focus-visible { outline-color: var(--mint); outline-offset: 1px }
 #counts p { padding-block: 12px }
 #counts p span { display: block; font-size: 14px; color: var(--mint) }

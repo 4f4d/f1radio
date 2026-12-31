@@ -8,19 +8,23 @@
 .studio-line { justify-content: space-between }
 main.shell .workbench h2 { font-size: clamp(22px,2vw,27px) }
 .studio-meta, #no-results, #empty, #audio-error { color: var(--muted); font-size: 15px }
-.workbench button { font-weight: 580; min-height: 44px; min-width: 44px; font-size: 15px; border-radius: 5px }
-.workbench button:not(.secondary) { color: var(--link) }
-.workbench button:hover:enabled { text-decoration: underline; text-underline-offset: 4px }
+.workbench button { font-weight: 590; min-height: 44px; min-width: 44px; font-size: 15px; border-radius: 5px }
+.workbench button:not(.secondary, .action) { color: var(--link) }
+.workbench button:where(:not(.secondary, .action, #studio-play)):enabled:hover {
+  background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+.workbench :where(#reset, #share, #clear-selected, .history button, #examples button, .library-row button:not(.audition)) { padding-inline: 6px }
 .workbench ol { list-style: none; margin: 0; padding: 0 }
 .workbench li:focus-visible, .caption-field textarea:focus-visible { outline: 3px solid var(--focus) }
 #query { margin-top: 10px; width: 100%; padding: 11px 14px; border-color: var(--muted) }
-#examples { gap: 0 10px; margin-top: 2px }
+#examples { gap: 0 2px; flex-wrap: wrap; margin-top: 2px }
 #examples button:last-child { margin-left: auto }
 #examples button { color: var(--body); font-size: 14px; font-weight: 510 }
-#examples button[aria-pressed=true] { color: var(--link); text-decoration: underline 2px; text-underline-offset: 6px }
+#examples button[aria-pressed=true] { color: var(--link); background: var(--tint); box-shadow: inset 0 -2px currentColor }
+#examples button[aria-pressed=true]:hover { background: var(--panel) }
 .studio-session-bar { min-height: 46px; gap: 6px; font-size: 14px; margin-top: 8px }
 #count { margin-right: auto; font-weight: 610 }
-#add-selected { padding: 4px 11px; color: var(--paper); background: var(--ink) }
+#add-selected { padding: 4px 11px }
 #clear-selected { color: var(--muted) }
 #studio-results { max-height: min(63vh, 850px); overflow: auto; scrollbar-width: thin }
 #studio-results :focus-visible { outline-offset: -2px }
@@ -33,6 +37,7 @@ main.shell .workbench h2 { font-size: clamp(22px,2vw,27px) }
 .library-row label:has(:disabled), .library-row input:disabled { cursor: default }
 .library-row input:disabled:checked { opacity: .75 }
 .library-row .studio-meta { font-size: 14px; line-height: 1.4 }
+.library-row span.studio-meta { text-wrap: balance }
 .library-row p { padding-inline: 5px; line-height: 1.42 }
 .library-row p.studio-meta { margin-top: 5px }
 .library-row p.studio-meta:empty { display: none }
@@ -72,7 +77,7 @@ main.shell .workbench h2 { font-size: clamp(22px,2vw,27px) }
   background: var(--mint); color: #102921; min-width: 96px; font-size: 16px; font-weight: 660;
 }
 #studio-play[data-playing]::before { clip-path: none; background: linear-gradient(90deg,currentColor 36%,transparent 36% 64%,currentColor 64%) }
-#studio-play:hover:enabled { background: #a1eccf; text-decoration: none }
+#studio-play:hover:enabled { background: #a1eccf }
 .speed .select-field { width: 96px }
 .speed select { color: #eff6f7; background: #1b292f; border: 1px solid #637985; padding: 7px 30px 7px 10px }
 .speed svg { right: 14px; color: #d0dae0 }
@@ -92,7 +97,7 @@ main.shell .workbench h2 { font-size: clamp(22px,2vw,27px) }
 #sequence [data-current] .clip-play::before { background: var(--link) }
 #sequence .clip-play[aria-pressed=true] { background-color: var(--tint) }
 #sequence button { color: var(--ink); font-size: 20px }
-#sequence button:hover:enabled, .audition:hover:enabled { background: var(--panel); text-decoration: none }
+#sequence button:hover:enabled, .audition:hover:enabled { background: var(--panel) }
 #sequence .studio-tools button:last-child { font-size: 14px; margin-left: 6px; color: var(--link) }
 #sequence .trim { gap: 8px 18px; margin: 8px 0 12px }
 .trim label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 570 }
@@ -143,10 +148,6 @@ main.shell .workbench h2 { font-size: clamp(22px,2vw,27px) }
 #project { border-top: 1px solid var(--rule); padding-block: 10px 22px }
 #cut h3 { margin: 0; font-size: 21px; letter-spacing: -.025em }
 .project-tools { gap: 10px; margin: 8px 0 10px }
-.project-open { position: relative; display: inline-flex; align-items: center; min-height: 44px; border: 1px solid var(--rule); border-radius: 5px; padding: 8px 16px; font-size: 15px; font-weight: 590; cursor: pointer }
-.project-open:hover { border-color: currentColor }
-.project-open:focus-within { outline: 3px solid var(--focus); outline-offset: 2px }
-.project-open input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%) }
 #downloads { border-top: 1px solid var(--rule); padding-top: 20px }
 #downloads div { display: grid; grid-template-columns: 5em repeat(2,minmax(0,8em)); margin: 10px 0; font-size: 16px }
 #caption-hint { margin-top: 10px }
@@ -202,8 +203,8 @@ main.shell .workbench h2 { font-size: clamp(22px,2vw,27px) }
   #sequence .studio-tools button:last-child { margin-left: 0 }
   .trim input[type=number] { width: 4.4em; padding-inline: 4px }
   #sequence .trim { gap: 6px }
-  #examples { gap: 0 5px }
-  #examples button, .studio-session-bar button { font-size: 13px }
+  #examples { gap: 0 }
+  #examples button, .studio-session-bar button, .library-row .studio-meta, #share { font-size: 13px }
   .history button::before { display: none }
   .wave-ruler span:nth-child(even) { display: none }
 }
