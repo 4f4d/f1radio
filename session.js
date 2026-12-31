@@ -33,7 +33,7 @@
     el.textContent = text;
     return el;
   };
-  const open = button("Open files", "secondary");
+  const open = button("Open files", "action");
   open.setAttribute(
     "aria-label",
     "Open files — select MP3 recordings and a timeline",

@@ -54,10 +54,11 @@
   border-radius: 4px;
   background: var(--paper);
 }
-.doc-content pre button:hover { border-color: var(--link) }
+.doc-content pre button:enabled:hover { border-color: var(--muted); background: var(--tint) }
 .more-docs { display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: 15px; font-weight: 560 }
 #doc-empty { padding-top: 32px }
-#doc-empty button { color: var(--link); text-decoration: underline; display: inline }
+#doc-empty button { color: var(--link); font-weight: 590; min-height: 44px; padding: 0 6px; border-radius: 5px }
+#doc-empty button:hover { background: var(--tint) }
 .doc-content dl { display: grid; grid-template-columns: auto 1fr; margin-bottom: 0 }
 .doc-content dt, .doc-content dd { margin: 0; border-top: 1px solid var(--rule); padding-block: 9px; font-size: 16px }
 .doc-content dt { padding-right: 22px; font-weight: 640 }
