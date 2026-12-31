@@ -1,6 +1,6 @@
 # Run Studio on your computer
 
-The optional local browser workspace is part of f1radio 2.2.0. Start it from
+The local browser workspace is included in f1radio 2.2.0 and later. Start it from
 a terminal. The server binds to IPv4 loopback, asks the browser to open a
 temporary capability URL and exits when you press **Ctrl+C**.
 

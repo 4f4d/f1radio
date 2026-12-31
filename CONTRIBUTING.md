@@ -48,10 +48,10 @@ python -m build
 python -m twine check --strict dist/*
 ```
 
-Activate a fresh virtual environment. Run `python -m pip install` followed by the exact path to the wheel in `dist/`. From the repository root, use that environment's Python for the checks below. For another release, replace `2.2.0` with the expected version from [the version file](f1radio/_version.py).
+Activate a fresh virtual environment. Run `python -m pip install` followed by the exact path to the wheel in `dist/`. From the repository root, use that environment's Python for the checks below. For another release, replace `2.2.1` with the expected version from [the version file](f1radio/_version.py).
 
 ```sh
-python -I tools/check_install.py 2.2.0
+python -I tools/check_install.py 2.2.1
 python -I examples/offline_replay.py
 python -I examples/offline_transcripts.py
 python -I examples/offline_analysis.py
