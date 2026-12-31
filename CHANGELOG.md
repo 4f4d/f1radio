@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.1] - 2026-12-31
+
+- Clip filters reject seconds of 60 or more and invalid middle minutes in three-part times. Use `2:00` for two minutes. Two-part elapsed times such as `90:00` remain valid. [#4](https://github.com/4f4d/f1radio/pull/4)
+- Invalid SRT and WebVTT timestamps now identify the cue by its position in the file without including the caption text. [#5](https://github.com/4f4d/f1radio/pull/5)
+- Race lookup ignores blank and punctuation-only aliases that could select an unrelated meeting or make a valid search ambiguous. [#7](https://github.com/4f4d/f1radio/pull/7)
+- The bundled Studio and Replay include the updated trim handles, playback controls, keyboard navigation and mobile layouts.
+
 ## [2.2.0] - 2026-12-30
 
 - Open [Radio Studio](docs/studio.md) on your computer with `f1radio studio`. Use a local timeline or choose a historical session and driver. Audio retrieval is opt-in.
