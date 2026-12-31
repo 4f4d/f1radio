@@ -180,7 +180,7 @@ def _media_status(file):
     return "valid" if valid_audio(file) else "corrupt"
 
 
-def _session(directory, index, args, clock, offset):
+def _session(directory, index, args, clock, offset, *, indexed_only=False):
     folder = directory / "clips"
     identity = _identity(index) if index is not None else None
     rows = index["clips"] if identity else []
@@ -227,6 +227,8 @@ def _session(directory, index, args, clock, offset):
     for name in sorted(files.keys() | by_name.keys()):
         options = by_name.get(name, [])
         if not options:
+            if indexed_only:
+                continue
             flag(name, "unindexed")
         elif len(options) > 1:
             flag(name, "ambiguous")

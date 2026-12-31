@@ -1,0 +1,62 @@
+[
+  {
+    "date": "2026-07-19T15:24:17+00:00",
+    "driver": "RIV",
+    "clip_id": "f1r1_ece532fa770ea630f8eff3c8e38a237c7cb536977f8dad8f9ec5ba3983ca61ef",
+    "sha256": "f5bf6cd5e1ff281b0d2e74846414fe84b2b0caae22aac649cd70d3787763ec28",
+    "duration_seconds": 2.92,
+    "text": "2.1, good pace.",
+    "end": 1.96,
+    "reviewed": false
+  },
+  {
+    "date": "2026-07-19T15:25:03+00:00",
+    "driver": "RIV",
+    "clip_id": "f1r1_1ee8d10ddb69758ce874ca76bec2f95354a7be1016593eef438ba31c7cd7bf38",
+    "sha256": "0d6dd4dfe041f6dd5ab79e8a257a75ea3433c95f7d3a6d854b79f5b596dc461f",
+    "duration_seconds": 2.7,
+    "text": "Front left is starting to slide a little.",
+    "end": 1.9,
+    "reviewed": false
+  },
+  {
+    "date": "2026-07-19T15:25:54+00:00",
+    "driver": "RIV",
+    "clip_id": "f1r1_4f72fa99ec0f28aaaa53271dee8b39cf0d8ec4d468c608beae990caca1ab1a1e",
+    "sha256": "a180a40b9a4f90c42a4be0567b0c7f63df41ebd2ef32ff9f644d6e0b00927a3e",
+    "duration_seconds": 4.3,
+    "text": "You're clear on the exit. Use the whole track.",
+    "end": 3.42,
+    "reviewed": false
+  },
+  {
+    "date": "2026-07-19T15:26:10+00:00",
+    "driver": "RIV",
+    "clip_id": "f1r1_3d26d0109e61ac93a7d6999ec959116695c58c4b3d0357a3a331a17d99eb1f7f",
+    "sha256": "e84817f4da523d6e37d11d1100e85080850f84285ac2d46bd393c5743ec60a63",
+    "duration_seconds": 5.65,
+    "text": "Back straight is still dry. Stay on the slicks for now.",
+    "end": 4.28,
+    "reviewed": false
+  },
+  {
+    "date": "2026-07-19T15:26:17+00:00",
+    "driver": "RIV",
+    "clip_id": "f1r1_42a8946d21639de11ce0d80e7044f39b019f606baaf65d06a307c481cc31e1df",
+    "sha256": "a86f0f0665acea61b0c742c4ac23555dcc000c74d5f5930c3b5abc3d01509484",
+    "duration_seconds": 1.5,
+    "text": "Got it!",
+    "end": 0.74,
+    "reviewed": false
+  },
+  {
+    "date": "2026-07-19T15:27:40+00:00",
+    "driver": "RIV",
+    "clip_id": "f1r1_71a40092421015cad19104b9eaef91568ccd88553b45d039d48de3f5bba4cef9",
+    "sha256": "f37d5e227a72af614a1618e1154a4215842e1df21e5b6d319401f95456695a04",
+    "duration_seconds": 4.72,
+    "text": "There's standing water on the back straight. I need to box this lap.",
+    "end": 3.6,
+    "reviewed": true
+  }
+]

@@ -70,6 +70,11 @@ class TestClipList:
         result = sample_session.clips.filter(after="00:30:00", before="00:50:00")
         assert len(result) == 2
 
+    @pytest.mark.parametrize("bound", ["after", "before"])
+    def test_invalid_time_bound_on_empty_list(self, bound):
+        with pytest.raises(ValueError):
+            ClipList().filter(**{bound: "1:60"})
+
     def test_filter_by_lap(self, sample_session):
         result = sample_session.clips.filter(lap=14)
         assert len(result) == 1

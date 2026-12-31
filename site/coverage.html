@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Race coverage — f1radio</title>
+  <meta name="description" content="Check team radio listings for all 47 Grands Prix in 2025 and 2026. Compare drivers, publication times and overlap between OpenF1 and F1Archive.">
+  <meta name="theme-color" content="#f8f8f6">
+  <link rel="canonical" href="https://4f4d.github.io/f1radio/coverage.html">
+  <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+  <script src="theme.js?v=220"></script>
+  <link rel="stylesheet" href="assets/font.css?v=public-sans">
+  <link rel="stylesheet" href="style.css?v=220-4">
+  <link rel="stylesheet" href="app.css?v=220-4">
+  <link rel="stylesheet" href="coverage.css?v=220-4">
+  <script defer src="app.js?v=220-4"></script>
+  <script defer src="coverage.js?v=220"></script>
+</head>
+<body class="coverage">
+<a class="skip" href="#main">Skip to content</a>
+<header class="shell mast site-mast">
+  <a class="home" href="./" rel="home" aria-label="f1radio home"><svg aria-hidden="true" viewBox="0 0 53 36"><path fill="currentColor" d="M12 1h9L10 35H1zm15 0h9L25 35h-9zm15 0h9L40 35h-9z"/></svg>f1radio</a>
+  <button type="button" class="more" aria-expanded="false" aria-controls="site-nav">Explore<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m2 5 6 6 6-6" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+  <nav aria-label="Main" id="site-nav">
+    <a href="./#start">Install</a>
+    <a href="coverage.html" aria-current="page">Coverage</a>
+    <a href="replay.html">Replay</a>
+    <a href="studio.html">Studio</a>
+    <a href="developers.html">Developers</a>
+    <a href="docs.html">Docs</a>
+    <a href="https://github.com/4f4d/f1radio">GitHub</a>
+    <a href="changelog.html" class="compact">Changelog</a>
+    <a href="films.html" class="compact">Films</a>
+    <a href="https://pypi.org/project/f1radio/" class="compact">PyPI</a>
+  </nav>
+  <button type="button" id="theme" aria-label="Dark mode" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-10.8A8.9 8.9 0 1 0 20.8 14Z"/>
+        <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+      </svg>
+      <span></span>
+    </button>
+</header>
+<main class="shell" id="main">
+  <h1>Race coverage</h1>
+  <p class="intro">Find published team radio by race and driver. These December 2026 snapshots cover 47 Grands Prix. They include selected calls and no audio.</p>
+  <noscript>Enable JavaScript for the explorer or download the <a href="data/coverage.json">race data</a>.</noscript>
+  <p id="load-status" role="status" hidden></p>
+  <div id="explorer" hidden>
+    <div class="race-controls">
+      <label>Season<span class="select-field"><select id="season"></select><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></label>
+      <label>Grand Prix<span class="select-field"><select id="gp"></select><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></label>
+      <label>Driver<span class="select-field"><select id="driver"></select><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></label>
+      <button class="secondary" id="share">Copy link</button>
+    </div>
+    <div class="race-actions">
+      <p id="season-summary"></p>
+      <a href="studio.html">Open in Studio</a>
+      <a href="replay.html">Open in Replay</a>
+    </div>
+    <div class="race-grid">
+      <section class="race" aria-labelledby="race-name">
+        <p id="race-date"></p>
+        <h2 id="race-name"></h2>
+        <p id="race-summary" aria-live="polite"></p>
+        <div id="counts"></div>
+        <p id="chart-note"></p>
+      </section>
+      <div class="race-detail">
+        <section aria-labelledby="provider-title">
+          <h2 id="provider-title">Race listings</h2>
+          <dl id="providers"></dl>
+          <p id="overlap"></p>
+        </section>
+        <section aria-labelledby="command-title">
+          <h2 id="command-title">Check in the terminal</h2>
+          <p>After <a href="./#start">installation</a>, run these metadata commands. The first lookup needs a connection.</p>
+          <div id="commands"></div>
+        </section>
+      </div>
+    </div>
+    <section id="times" aria-labelledby="times-title">
+      <h2 id="times-title"></h2>
+      <p id="time-note"></p>
+      <div class="time-list">
+        <table aria-labelledby="times-title">
+          <thead><tr><th>Driver</th><th>Calls</th><th>With lap</th><th>First</th><th>Last</th></tr></thead>
+          <tbody id="calls"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <section class="coverage-source" aria-labelledby="source-title">
+    <h2 id="source-title">About the data</h2>
+    <p>On 27 December 2026, we checked <a href="https://openf1.org/docs/#team-radio">OpenF1</a> for both seasons and <a href="https://f1archive.org/docs">F1Archive</a> for 2026. On 29 December we compared both indexes for Australia 2025. Only Australia 2025 and Canada 2026 include lap data here.</p>
+    <p>Each distinct recording URL counts once, even if both providers list it. Different recordings can share a timestamp. Listings may change and don’t guarantee playback. <a href="data/coverage.json" download>Download the summary (JSON)</a> or read the <a href="https://github.com/4f4d/f1radio/blob/main/NOTICE">data credits and terms</a>.</p>
+  </section>
+</main>
+<footer class="shell page-end">
+  <a href="./">f1radio</a>
+  <a href="docs.html">Documentation</a>
+  <a href="films.html">Films and credits</a>
+  <a href="changelog.html">Changelog</a>
+  <a href="https://pypi.org/project/f1radio/">PyPI</a>
+  <a href="https://github.com/4f4d/f1radio">GitHub</a>
+</footer>
+</body>
+</html>

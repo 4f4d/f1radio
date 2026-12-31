@@ -54,6 +54,10 @@ f1radio subtitles radio-demo/fuel.json --library radio-demo/drafts \
   --clock project --gap 0.25 --format vtt -o radio-demo/spaced.vtt
 ```
 
+To rebuild the cut from the two search results in Python, follow the
+[integration example](integration.md#how-do-i-caption-fuel-saving-calls-in-race-order).
+Reuse the saved library and skip the first command if you already created it.
+
 ## Explore in the terminal browser
 
 ```sh

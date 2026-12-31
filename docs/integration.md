@@ -27,6 +27,21 @@ data, start with [an availability report](availability.md).
 | Editor or playlist | [Create a project](projects.md) with ordered picks, repeats, notes, tags and source trims. |
 | Embedded player | Resolve a private playback source locally and let the host own its play, stop and seek controls. |
 
+### How do I caption fuel-saving calls in race order?
+
+Run [the Python example](../examples/search_to_captions.py) from the repository
+root with the base package installed. Choose two new directories.
+
+```sh
+f1radio demo --output radio-demo
+python examples/search_to_captions.py radio-demo/drafts fuel-cut
+```
+
+[Ranked search](ranked.md) puts AAA's “Save fuel” first. Sorting the two hits
+by marker time puts BBB's “Lift and coast” first in the edit. In `fuel-cut/`,
+`fuel.json` holds the picks, `fuel.srt` matches the demo captions and
+`edits.json` maps each source trim to the project clock. AAA starts at 2.5 seconds.
+
 ### Host playback
 
 ```python
