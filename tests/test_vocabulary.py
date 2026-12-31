@@ -236,6 +236,7 @@ def test_whisper_variants_share_model_and_only_valid_alignments_have_confidence(
     engine = speech.WhisperEngine()
     empty = hashlib.sha256(b"").hexdigest()
     assert engine.settings == ("v1 cpu fp32 16kHz mono temperature=0 previous_text=off words=on "
+                               "timing_recovery=silence_crop_v1 "
                                f"sha256={speech._SHA256['base.en']} prompt_sha256={empty}")
     beam = engine.variant(prompt="North.", beam_size=5)
     with pytest.raises(ValueError, match="beam_size"):
@@ -257,9 +258,11 @@ def test_whisper_variants_share_model_and_only_valid_alignments_have_confidence(
     assert beam.settings.endswith(" beam_size=5") and load.call_count == 1
     model.transcribe.return_value["segments"][0]["words"][0]["start"] = 0
     selected, = radio.transcribe(timeline("A. North"), engine=engine, context="auto", second_pass="uncertain")
-    assert selected.transcript.flags == ("low_word_confidence",)
+    assert selected.transcript.flags == ("low_word_confidence", "low_word_indices=0")
     versions = radio.TranscriptStore().versions()
-    assert len(versions) == 3 and not next(v for v in versions if v.settings == engine.settings).flags
+    assert len(versions) == 3
+    plain = next(v for v in versions if v.settings == engine.settings)
+    assert radio.uncertain_words(plain) == (plain.draft[0].words[0],)
     assert load.call_count == 1
     monkeypatch.setattr(speech, "_decode", lambda *a: bytes(100))
     engine.recognize(source)

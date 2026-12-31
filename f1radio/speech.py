@@ -240,6 +240,130 @@ def _captions(segments, duration, *, confidence=None):
     return tuple(sorted(cues, key=lambda cue: cue.start)), tuple(sorted(flags))
 
 
+def _silence_ends(pcm, numpy):
+    """Find the ends of at least 200 ms of low-energy audio, in clip seconds."""
+    frame = _RATE // 100
+    usable = len(pcm) // frame * frame
+    if usable < frame * 20:
+        return ()
+    try:
+        levels = numpy.sqrt(numpy.mean(pcm[:usable].reshape(-1, frame) ** 2, axis=1))
+        quiet = levels <= 0.01  # -40 dBFS
+    except (AttributeError, TypeError, ValueError):
+        return ()
+    ends = []
+    run = 0
+    for index, is_quiet in enumerate(quiet):
+        run = run + 1 if is_quiet else 0
+        if run == 20:
+            ends.append((index + 1) / 100)
+        elif run > 20:
+            ends[-1] = (index + 1) / 100
+    return tuple(ends)
+
+
+def _needs_word_recovery(segment, duration, previous_word):
+    """Return (bad word start, index), or None when marks are valid."""
+    words = segment.get("words")
+    if not words:
+        return None
+    from f1radio.transcripts import Word
+
+    previous = previous_word
+    for index, raw in enumerate(words):
+        try:
+            word = Word(raw["start"], raw["end"], raw["word"])
+        except (KeyError, TypeError, ValueError):
+            try:
+                at = _seconds(raw["start"])
+            except (KeyError, TypeError, ValueError):
+                return 0.0, index
+            return max(0.0, min(duration, at)), index
+        if word.end > duration or word.start < previous:
+            return max(0.0, min(duration, word.start)), index
+        previous = word.end
+    return None
+
+
+def _retry_words(segment, malformed, pauses, previous, pcm, model, duration, kwargs):
+    """Retry the suffix after a pause, or the entire cue after leading silence."""
+    from f1radio.transcripts import Caption, Word
+
+    at, index = malformed
+    text = segment["text"].strip()
+    start = max(0.0, _seconds(segment["start"]))
+    end = min(duration, _seconds(segment["end"]))
+    if not start < end:
+        return False
+    cut = next((t for t in reversed(pauses) if start <= t <= at and at - t <= 0.5), None)
+    if cut is None:
+        # Some calls start in silence and break alignment mid-sentence.
+        # Keep 150 ms of quiet context when decoding the complete cue.
+        onset = next((t for t in pauses if start < t <= min(at, start + 0.5)), None)
+        if onset is None:
+            return False
+        cut, index = max(start, onset - 0.15), 0
+
+    prefix = segment["words"][:index]
+    prefix_text = "".join(word["word"] for word in prefix).strip()
+    if not text.startswith(prefix_text):
+        return False
+    expected = text[len(prefix_text):].strip()
+    left = round(cut * _RATE)
+    right = round(min(duration, end + 0.16) * _RATE)
+    if not expected or left >= right:
+        return False
+    result = model.transcribe(pcm[left:right], **kwargs)
+    retries = result["segments"]
+    if len(retries) != 1 or retries[0]["text"].strip() != expected:
+        return False
+    shifted = []
+    for raw in retries[0]["words"]:
+        word = Word(raw["start"], raw["end"], raw["word"])
+        if word.end > (right - left) / _RATE:
+            return False
+        # Map to the original sample clock. Do not stretch or invent intervals.
+        shifted.append({**raw, "start": round(word.start + left / _RATE, 9),
+                        "end": round(word.end + left / _RATE, 9)})
+    merged = [*prefix, *shifted]
+    marks = tuple(Word(w["start"], w["end"], w["word"]) for w in merged)
+    Caption(start, end, text, marks)
+    if not shifted or marks[0].start < previous:
+        return False
+    segment["words"] = merged
+    return True
+
+
+def _recover_word_timings(segments, pcm, model, numpy, *, duration, kwargs):
+    """Limit extra model work to two malformed cues per recording."""
+    pauses = None
+    recovered = False
+    previous = 0.0
+    attempts = 0
+    for segment in segments:
+        words = segment.get("words")
+        if not words or not any(c.isalnum() for c in segment["text"]):
+            continue
+        malformed = _needs_word_recovery(segment, duration, previous)
+        if malformed is not None:
+            if attempts >= 2:
+                break
+            if pauses is None:
+                pauses = _silence_ends(pcm, numpy)
+            if not pauses:
+                break
+            attempts += 1
+            try:
+                if not _retry_words(segment, malformed, pauses, previous, pcm, model, duration, kwargs):
+                    continue
+            except (KeyError, RuntimeError, TypeError, ValueError):
+                # A failed retry must leave the original draft available for review.
+                continue
+            recovered = True
+        previous = _seconds(segment["words"][-1]["end"])
+    return recovered
+
+
 @dataclass
 class _Runtime:
     """Share one lazy CPU model between decoding variants."""
@@ -274,7 +398,8 @@ class WhisperEngine:
         self.word_confidence: tuple[tuple[Word, float], ...] = ()
         digest = hashlib.sha256(self._prompt.encode()).hexdigest()
         self.settings = (f"v1 cpu fp32 16kHz mono temperature=0 previous_text=off words=on "
-                         f"sha256={_SHA256[self.model]} prompt_sha256={digest}")
+                         f"timing_recovery=silence_crop_v1 sha256={_SHA256[self.model]} "
+                         f"prompt_sha256={digest}")
         if beam_size:
             self.settings += f" beam_size={beam_size}"
 
@@ -306,21 +431,27 @@ class WhisperEngine:
             del data
         model, numpy = self._runtime.loaded
         pcm = numpy.frombuffer(raw, dtype="<i2").astype(numpy.float32) / 32768
+        kwargs = dict(task="transcribe", language=self.language, initial_prompt=self._prompt or None,
+                      fp16=False, condition_on_previous_text=False, temperature=0.0, verbose=None,
+                      word_timestamps=True, **({"beam_size": self._beam_size} if self._beam_size else {}))
         try:
-            result = model.transcribe(
-                pcm, task="transcribe", language=self.language, initial_prompt=self._prompt or None,
-                fp16=False, condition_on_previous_text=False, temperature=0.0, verbose=None,
-                word_timestamps=True, **({"beam_size": self._beam_size} if self._beam_size else {}),
-            )
+            result = model.transcribe(pcm, **kwargs)
         except (RuntimeError, ValueError) as exc:
             raise ValueError("Whisper could not transcribe the selected interval") from exc
         duration = len(pcm) / _RATE
         if source.end is not None:
             duration = min(duration, source.end - source.start)
         confidence = []
-        captions = _captions(result["segments"], duration, confidence=confidence)
+        segments = result["segments"]
+        cues, flags = _captions(segments, duration, confidence=confidence)
+        if "invalid_word_timing" in flags and _recover_word_timings(
+            segments, pcm, model, numpy, duration=duration, kwargs=kwargs
+        ):
+            confidence.clear()
+            cues, flags = _captions(segments, duration, confidence=confidence)
+            flags = tuple(sorted((*flags, "word_timing_recovered")))
         self.word_confidence = tuple(confidence)
-        return captions
+        return cues, flags
 
 
 def _storage(directory):

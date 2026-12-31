@@ -497,7 +497,7 @@ class SpeechScreen(PreviewScreen):
                 if any(nearby):
                     marker += " · " + " · ".join(filter(None, nearby))
         elif self.view in ("Semantic", "Similar"):
-            info = "Match · " + " · ".join(dict.fromkeys((*hit.reasons, *hit.concepts)))
+            info = "Match · " + hit.explanation
         result = Text.assemble(label(session, MUTED, self.width - 4), "\n",
                                label(marker, MUTED, self.width - 4), "\n", label(times, LOCAL), "\n")
         if info:

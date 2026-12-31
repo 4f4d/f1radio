@@ -66,6 +66,15 @@ def add(store, number, *texts, start=5, end=20, reviewed=False):
     ("Rain in sector three", ("rain_now",)),
     ("It’s raining now", ("rain_now",)),
     ("No rain expected", ("no_rain",)),
+    ("No significant rain expected for 30 minutes", ("rain_forecast_qualified",)),
+    ("No standing water", ("no_standing_water",)),
+    ("Do not ever push", ("no_push",)),
+    ("Do not overtake", ("no_overtaking",)),
+    ("Do not attack now", ("no_overtaking",)),
+    ("No heavy spray", ("no_spray",)),
+    ("Graining on the front tyres", ("tyre_wear",)),
+    ("Get a run on the car ahead", ("overtaking",)),
+    ("Heavy spray means poor visibility", ("spray", "visibility")),
     ("Rain has stopped", ("rain_ended",)),
     ("Virtual safety car", ("virtual_safety_car",)),
     ("No front wing damage", ("no_damage",)),
@@ -120,11 +129,41 @@ def test_conflicting_conditions(store, query, answer):
     assert hit.text == answer
 
 
+def test_broad_rain_relation_is_lower_ranked_and_does_not_overstate(store):
+    add(store, 1, "There is standing water on the back straight.")
+    add(store, 2, "Rain is expected in five minutes.")
+    add(store, 3, "No significant rain expected for at least 30 minutes.")
+    add(store, 4, "No standing water on the racing line.")
+    add(store, 5, "The water bottle is empty.")
+
+    hits = ranked_search("rain")
+    assert [hit.transcript.entry.driver_number for hit in hits] == [2, 3, 1]
+    related = hits[-1]
+    assert related.reasons == ("related:rain<-standing_water",)
+    assert related.highlights == ("standing water",)
+    assert related.score < hits[0].score
+    expected = ranked_search("rain expected")
+    assert [hit.transcript.entry.driver_number for hit in expected] == [2]
+    assert not ranked_search("no rain")
+    assert [hit.transcript.entry.driver_number for hit in ranked_search("rain", strategy="rain_forecast")] == [2]
+    assert all(hit.transcript.entry.driver_number != 4 for hit in hits)
+    assert all(hit.transcript.entry.driver_number != 5 for hit in hits)
+    add(store, 6, "Heavy spray in sector two.")
+    add(store, 7, "I cannot see the apex clearly.")
+    spray, = ranked_search("visibility", store=store, driver=6)
+    assert spray.reasons[0] == "related:visibility<-spray"
+    assert spray.highlights == ("Heavy spray",)
+    assert not ranked_search("rain", store=store, driver=7)
+
+
 @pytest.mark.parametrize("cues, query", [
     (["No", "rain expected", "in five", "minutes"], "possible rain"),
     (["Rain", "has", "stopped"], "rain now"),
     (["No", "front wing", "damage"], "damage"),
     (["Don't", "push", "this lap"], "push"),
+    (["No", "standing water"], "rain"),
+    (["Do not", "overtake"], "overtake"),
+    (["Do not ever", "push"], "push"),
 ])
 def test_partial_windows_never_reverse_a_qualified_call(store, cues, query):
     add(store, 1, *cues)
@@ -337,3 +376,18 @@ def test_racing_topics_exclude_opposing_and_incidental_matches(store, query, mat
     add(store, 2, match)
     hit, = ranked_search(query, embedder=SameVectors())
     assert hit.text == match
+
+
+def test_related_evidence_preserves_order_and_plain_query_scores(store):
+    add(store, 1, "Heavy spray and standing water.")
+    add(store, 2, "No", "heavy spray.")
+    add(store, 3, "Match the target delta.")
+    add(store, 4, "Engine is misfiring.")
+    add(store, 5, "Attack now.")
+    hit, = ranked_search("rain")
+    assert hit.reasons == ("related:rain<-spray", "related:rain<-standing_water")
+    assert ranked_search("save fuel")[0].reasons == ("related:fuel_saving<-target_delta",)
+    assert ranked_search("engine trouble")[0].text == "Engine is misfiring."
+    assert ranked_search("overtake")[0].text == "Attack now."
+    add(store, 6, "Understood")
+    assert ranked_search("understood")[0].score == 1.5

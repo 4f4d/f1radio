@@ -107,6 +107,8 @@ for hit in sorted(hits, key=lambda hit: hit.marker_utc):
 
 [Run the full Python example](https://github.com/4f4d/f1radio/blob/main/docs/integration.md#how-do-i-caption-fuel-saving-calls-in-race-order) to build the project, subtitles and an edit list in race order. The two trimmed selections play back to back, so the second caption starts at **2.5 seconds**. [Preview the five-second cut](https://4f4d.github.io/f1radio/#captions).
 
+Searching for `rain` can also surface “standing water”. The terminal explains why a call matched. A forecast search stays separate. Try [team dictionaries and multilingual phrases](https://github.com/4f4d/f1radio/blob/main/docs/ranked.md#other-languages-and-team-phrases) or [measure results on your own library](https://github.com/4f4d/f1radio/blob/main/docs/benchmark.md).
+
 For your own material, [transcribe local audio](https://github.com/4f4d/f1radio/blob/main/docs/transcription.md) or [import captions](https://github.com/4f4d/f1radio/blob/main/docs/review.md). Check the wording against the recording before [exporting SRT or WebVTT](https://github.com/4f4d/f1radio/blob/main/docs/subtitles.md).
 
 ## Data and contributions

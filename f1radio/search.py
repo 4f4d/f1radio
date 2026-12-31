@@ -209,6 +209,34 @@ def _near_events(hits, events, before, after):
     return matches
 
 
+def _replacements(store, vocab_language, dictionary):
+    from f1radio.quality import aliases
+    from f1radio.racing_vocabulary import racing_aliases
+
+    # Explicit team spellings override built-ins. Personal corrections win last.
+    combined = racing_aliases(vocab_language, dictionary)
+    personal = aliases(store)
+    if not combined:
+        return personal
+    keys = {tuple(_words(key)) for key in personal}
+    return {k: v for k, v in combined.items() if tuple(_words(k)) not in keys} | personal
+
+
+def _vocabulary_options(parser):
+    parser.add_argument("--vocab-language", choices=("de", "es", "fr", "it"),
+                        help="Add racing phrases in German, Spanish, French or Italian to ranked search")
+    parser.add_argument("--dictionary", metavar="FILE", help="Local JSON map of team phrases to search terms")
+
+
+def _vocabulary_args(args):
+    dictionary = None
+    if args.dictionary is not None:
+        dictionary = read_json(args.dictionary)
+        if not isinstance(dictionary, dict):
+            raise ValueError("Expected a JSON object mapping local phrases to search terms")
+    return dict(vocab_language=args.vocab_language, dictionary=dictionary)
+
+
 def _run(args):
     from f1radio.cli import _text
 
@@ -242,13 +270,15 @@ def _run(args):
 
             embedder = MiniLM(args.model_dir)
         backend = "hybrid" if embedder is not None else "rules"
-        filters.update(strategy=args.strategy, embedder=embedder,
+        filters.update(strategy=args.strategy, embedder=embedder, **_vocabulary_args(args),
                        limit=10 if args.limit is None else args.limit)
         if args.similar:
             hits = similar(args.identifier, start=args.start, end=args.end, **filters)
         else:
             hits = ranked_search(args.query, **filters)
     else:
+        if args.vocab_language is not None or args.dictionary is not None:
+            raise ValueError("--vocab-language and --dictionary require --semantic")
         if args.model_dir is not None or args.limit is not None or args.strategy is not None:
             raise ValueError("--model-dir, --strategy and --limit require --semantic")
         hits = search_transcripts(args.query, prefix=args.prefix, **filters)
@@ -287,7 +317,9 @@ def _run(args):
                         f"lap {lap}  {state}  {entry.timing_basis}{event}  "
                         f"{hit.start:g}–{hit.end:g}s  {hit.text}"))
             if args.semantic:
-                print(_text(f"     {hit.score:.3f}  {', '.join(hit.reasons)}"))
+                print(_text(f"     {hit.score:.3f}  {hit.explanation}"))
+                if hit.highlights:
+                    print(_text("     Matched  " + ", ".join(hit.highlights)))
         if args.pick is not None:
             print(f"Saved row {args.pick} to a new project")
 
@@ -310,6 +342,7 @@ def register_commands(subparsers):
 
 
 def _options(parser):
+    _vocabulary_options(parser)
     parser.add_argument("--library", metavar="DIR", help="Local transcript directory")
     parser.add_argument("--offline", action="store_true", help="Local files only (always active)")
     parser.add_argument("--model-dir", metavar="DIR", help="Add local MiniLM vectors to ranking")

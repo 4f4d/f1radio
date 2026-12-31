@@ -94,6 +94,17 @@ def test_bad_inputs_fail_even_on_empty_library(store, options):
         radio_conversations(store=store, **options)
 
 
+def test_weather_topic_includes_surface_evidence_without_forecast_claim(store):
+    wet = store.save(call(101, 1, "Standing water across the racing line"))
+    dry = store.save(call(102, 2, "No standing water on the racing line"))
+    groups = radio_conversations(store=store, topic="weather")
+    records = {record for group in groups for record in group.transcripts}
+    assert wet in records
+    assert dry not in records
+    calls = [row for group in groups for row in group.calls if row.transcript == wet]
+    assert len(calls) == 1 and calls[0].concepts == ("standing_water",)
+
+
 def test_context_attaches_only_to_unique_marker_in_matching_session(store):
     a = store.save(call(1, 0, "Push"))
     marker = dict(driver="AAA", driver_number=5, date=a.entry.date, timing="published",

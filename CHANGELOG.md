@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-31
+
+- Ranked search explains related matches such as standing water for rain. Added racing terms for visibility, tyres, fuel, engine trouble, damage and overtaking, with checks for negation and qualified forecasts.
+- Load a local team dictionary or opt into German, Spanish, French and Italian racing phrases in search, similar calls, indexing and benchmarks.
+- Whisper retries invalid word timings around pauses using the same local model. Unresolved captions keep their text and timing warnings. The terminal identifies low-confidence draft words and the review queue can focus playback on them.
+- Compare word error rate, timing coverage and search recall by category with a [local benchmark](docs/benchmark.md). No new dependencies or online services are required.
+
 ## [2.2.1] - 2026-12-31
 
 - Clip filters reject seconds of 60 or more and invalid middle minutes in three-part times. Use `2:00` for two minutes. Two-part elapsed times such as `90:00` remain valid. [#4](https://github.com/4f4d/f1radio/pull/4)

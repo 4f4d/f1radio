@@ -445,6 +445,19 @@
         "backend": {"enum": ["rules", "hybrid"]},
         "elapsed_seconds": {"type": "number", "minimum": 0},
         "storage_bytes": {"type": "integer", "minimum": 0},
+        "timing": {
+          "type": "object",
+          "required": ["transcripts", "words", "timed_words", "coverage", "recovered", "unresolved"],
+          "properties": {
+            "transcripts": {"type": "integer", "minimum": 0},
+            "words": {"type": "integer", "minimum": 0},
+            "timed_words": {"type": "integer", "minimum": 0},
+            "coverage": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+            "recovered": {"type": "integer", "minimum": 0},
+            "unresolved": {"type": "integer", "minimum": 0}
+          },
+          "additionalProperties": false
+        },
         "speech": {
           "type": "object",
           "required": ["samples", "exact", "edit_words", "reference_words", "names", "numbers", "phrases", "commands"],
@@ -453,6 +466,7 @@
             "exact": {"type": "integer", "minimum": 0},
             "edit_words": {"type": "integer", "minimum": 0},
             "reference_words": {"type": "integer", "minimum": 0},
+            "word_error_rate": {"type": ["number", "null"], "minimum": 0},
             "names": {"$ref": "#/$defs/metric"},
             "numbers": {"$ref": "#/$defs/metric"},
             "phrases": {
@@ -494,7 +508,21 @@
             "no_answer": {"type": "integer", "minimum": 0},
             "false_positives": {"type": "integer", "minimum": 0},
             "false_positive_rate": {"anyOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "null"}]},
-            "reversed_top_1": {"type": "integer", "minimum": 0}
+            "reversed_top_1": {"type": "integer", "minimum": 0},
+            "categories": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "required": ["answerable", "top_1", "top_3", "recall_at_3"],
+                "properties": {
+                  "answerable": {"type": "integer", "minimum": 1},
+                  "top_1": {"type": "integer", "minimum": 0},
+                  "top_3": {"type": "integer", "minimum": 0},
+                  "recall_at_3": {"type": "number", "minimum": 0, "maximum": 1}
+                },
+                "additionalProperties": false
+              }
+            }
           },
           "additionalProperties": false
         }

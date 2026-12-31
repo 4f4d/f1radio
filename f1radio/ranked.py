@@ -27,6 +27,20 @@ class RankedHit(SearchHit):
     highlights: tuple[str, ...] = ()
     backend: str = "rules"
 
+    @property
+    def explanation(self) -> str:
+        """Summarize the matching evidence, without changing portable results."""
+        parts = []
+        for reason in self.reasons:
+            if reason.startswith("related:"):
+                wanted, _, evidence = reason[8:].partition("<-")
+                parts.append(f"Related to {wanted} via {evidence}")
+            elif reason.startswith("cosine "):
+                parts.append("local similarity " + reason[7:])
+            else:
+                parts.append({"phrase": "phrase match", "words": "shared words"}.get(reason, reason))
+        return " · ".join(parts).replace("_", " ")
+
     def to_dict(self) -> dict:
         return dict(super().to_dict(), schema_version=2, kind="ranked_hit",
                     score=self.score, concepts=list(self.concepts), reasons=list(self.reasons),
@@ -105,13 +119,26 @@ class _Phrase:
 
 # Do not let a shared word or a high vector score reverse an instruction.
 _PIT = {"pit_in", "conditional_pit", "stay_out", "conditional_stay_out", "cancel_stop"}
-_RAIN = {"rain_forecast", "rain_now", "rain_ended", "no_rain"}
+_RAIN = {"rain_forecast", "rain_forecast_qualified", "rain_now", "rain_ended", "no_rain"}
+_RELATED = {"rain": {"standing_water", "wet_surface", "spray"},
+            "visibility": {"spray"}, "fuel_saving": {"target_delta"}}
+_RELATION_SCORE = 0.75
 _DIRECTIONS = (_PIT, _RAIN, {"drs_enabled", "drs_disabled"}, {"damage", "no_damage"},
                {"undercut", "overcut"}, {"safety_car", "virtual_safety_car"}, {"push", "no_push"},
                {"tyre_wear", "tyre_grip"}, {"brake_heat", "brakes_cool"},
                {"vibration", "no_vibration"}, {"power_loss", "power_ok"},
-               {"bouncing", "no_bouncing"})
+               {"bouncing", "no_bouncing"}, {"overtaking", "no_overtaking"},
+               {"standing_water", "no_standing_water"}, {"wet_surface", "no_wet_surface"},
+               {"spray", "no_spray"})
 _QUALIFIERS = {"negative", "confirmed"}
+
+
+def _related(query, candidate):
+    """Return allowed one-step links for a broad racing concept query."""
+    if len(query.labels) != 1:
+        return ()
+    concept = query.labels[0]
+    return tuple(label for label in candidate.labels if label in _RELATED.get(concept, ()))
 
 
 def _agreement(query, candidate):
@@ -141,7 +168,8 @@ def _agreement(query, candidate):
 def _score(query, candidate, vector, indexed):
     shared = query.terms & candidate.terms
     labels = _agreement(query, candidate)
-    if query.labels and not labels - _QUALIFIERS:
+    related = _related(query, candidate) if not labels else ()
+    if query.labels and not labels - _QUALIFIERS and not related:
         return None
     words = len(shared) / math.sqrt(max(1, len(query.terms) * len(candidate.terms)))
     exact = f" {' '.join(query.words)} " in f" {' '.join(candidate.words)} "
@@ -153,9 +181,11 @@ def _score(query, candidate, vector, indexed):
 
     # A single incidental word in a long question is insufficient. Vector-only
     # evidence requires a stronger signal than a tie-break on a known concept.
-    if not labels and not exact and len(shared) * 2 < max(1, len(query.terms)) and cosine < 0.65:
+    if not labels and not related and not exact and len(shared) * 2 < max(1, len(query.terms)) and cosine < 0.65:
         return None
     reasons = [label for label in candidate.labels if label in labels]
+    if related:
+        reasons.extend(f"related:{query.labels[0]}<-{label}" for label in related)
     if exact:
         reasons.append("phrase")
     elif shared:
@@ -164,7 +194,10 @@ def _score(query, candidate, vector, indexed):
         reasons.append(f"cosine {cosine:.3f}")
     score = 2 * len(labels - _QUALIFIERS) + 0.25 * len(labels & _QUALIFIERS)
     score += words + 0.5 * exact + 0.75 * cosine
-    return round(score, 6), tuple(reasons), candidate.highlights(labels, shared)
+    if related:
+        # Even a perfect vector match cannot outrank direct concept evidence.
+        score = _RELATION_SCORE + 0.25 * cosine
+    return round(score, 6), tuple(reasons), candidate.highlights(labels or related, shared)
 
 
 def _contextual_windows(windows, aliases):
@@ -247,9 +280,10 @@ def _collapse(hits, limit):
     return selected
 
 
-def _rank(query, store, embedder, limit, strategy, events, before, after, exclude, **filters):
+def _rank(query, store, embedder, limit, strategy, events, before, after, exclude,
+          vocab_language, dictionary, **filters):
     from f1radio.index import indexed_windows
-    from f1radio.quality import aliases
+    from f1radio.search import _replacements
 
     if not isinstance(query, str) or not _words(query):
         raise ValueError("Search requires at least one letter or digit")
@@ -264,7 +298,7 @@ def _rank(query, store, embedder, limit, strategy, events, before, after, exclud
     eligible = defaultdict(list)
     for marker in _near_events(markers, events, before, after):
         eligible[marker.transcript.transcript_id].append(marker)
-    replacements = aliases(store)
+    replacements = _replacements(store, vocab_language, dictionary)
     phrase = _Phrase(query, replacements)
     windows = indexed_windows(store, records, embedder=embedder, aliases=replacements)
     vector = None
@@ -299,12 +333,13 @@ def ranked_search(
     year: Optional[int] = None, race: Optional[str] = None, session: Optional[str] = None,
     lap: Optional[int] = None, team: Optional[str] = None, reviewed_only: bool = False,
     events: Optional[Sequence[Mapping]] = None, before: float = 5, after: float = 15,
+    vocab_language: Optional[str] = None, dictionary: Optional[Mapping[str, str]] = None,
 ) -> list[RankedHit]:
     """Rank original cue windows using racing concepts, words and optional local vectors."""
     library = store if store is not None else TranscriptStore()
     return _rank(query, library, embedder, limit, strategy, events, before, after, None,
-                 driver=driver, year=year, race=race, session=session, lap=lap, team=team,
-                 reviewed_only=reviewed_only)
+                 vocab_language, dictionary, driver=driver, year=year, race=race, session=session,
+                 lap=lap, team=team, reviewed_only=reviewed_only)
 
 
 def similar(
@@ -314,6 +349,7 @@ def similar(
     race: Optional[str] = None, session: Optional[str] = None, lap: Optional[int] = None,
     team: Optional[str] = None, reviewed_only: bool = False,
     events: Optional[Sequence[Mapping]] = None, before: float = 5, after: float = 15,
+    vocab_language: Optional[str] = None, dictionary: Optional[Mapping[str, str]] = None,
 ) -> list[RankedHit]:
     """Find related calls on other clips, using cues intersecting [start, end).
 
@@ -335,5 +371,5 @@ def similar(
     if not _words(text):
         raise ValueError("No speech in the selected source interval")
     return _rank(text, library, embedder, limit, strategy, events, before, after, source.clip_id,
-                 driver=driver, year=year, race=race, session=session, lap=lap, team=team,
-                 reviewed_only=reviewed_only)
+                 vocab_language, dictionary, driver=driver, year=year, race=race, session=session,
+                 lap=lap, team=team, reviewed_only=reviewed_only)

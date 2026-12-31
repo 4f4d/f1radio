@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from f1radio.projects import Project, ProjectEntry
 from f1radio.replay import RadioTimeline
-from f1radio.transcripts import Transcript, TranscriptStore, _atomic_json, read_json
+from f1radio.transcripts import Transcript, TranscriptStore, Word, _atomic_json, read_json
 
 # Deliberately conservative English cues for human review, never automatic edits.
 _PATTERNS = {
@@ -34,10 +34,34 @@ _RULES = {name: re.compile(r"\b(?:" + pattern + r")\b", re.I) for name, pattern 
 _TOKEN = re.compile(r"[+−-]?\d+(?:[.,]\d+)?|[^\W_]+(?:['’][^\W_]+)*")
 
 
+_LOW_INDEX = "low_word_indices="
+
+
+def _confidence_flags(cues, confidence):
+    """Persist positions, without duplicating the wording or raw model scores."""
+    uncertain = {word for word, score in confidence if 0 <= score < 0.5}
+    if not uncertain:
+        return ()
+    words = (word for cue in cues for word in cue.words)
+    indices = [str(i) for i, word in enumerate(words) if word in uncertain]
+    if not indices:
+        return ()
+    return ("low_word_confidence", _LOW_INDEX + ",".join(indices))
+
+
+def uncertain_words(record: Transcript) -> tuple[Word, ...]:
+    """Return flagged words in the original draft, even after a human revision."""
+    indices = {int(part) for flag in record.flags if flag.startswith(_LOW_INDEX)
+               for part in flag[len(_LOW_INDEX):].split(",") if re.fullmatch(r"[0-9]{1,8}", part)}
+    words = (word for cue in record.draft for word in cue.words)
+    return tuple(word for i, word in enumerate(words) if i in indices)
+
+
 def risks(record: Transcript) -> tuple[str, ...]:
     """Return recognizer flags and categories to double-check, even on agreement."""
     text = record.text
-    labels = list(record.flags)
+    labels = [flag for flag in record.flags
+              if flag != "word_timing_recovered" and not flag.startswith(_LOW_INDEX)]
     if not record.cues:
         labels.append("no_speech")
     labels.extend(name for name, pattern in _RULES.items() if pattern.search(text))
@@ -72,6 +96,12 @@ def _focus(record, text, difference):
     if not record.cues:
         return 0.0, record.duration, ""
     if difference is None:
+        if not record.reviewed:
+            uncertain = uncertain_words(record)
+            if uncertain:
+                word = uncertain[0]
+                if word.start < record.duration:
+                    return word.start, min(record.duration, word.end), word.text.strip()
         for pattern in _RULES.values():
             match = pattern.search(text)
             if match:
