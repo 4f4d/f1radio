@@ -123,12 +123,6 @@
     updateQuery();
     focusSearch();
   });
-  document.addEventListener("keydown", event => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-      event.preventDefault();
-      focusSearch();
-    }
-  });
   input.addEventListener("keydown", event => {
     const first = topics.find(({link}) => !link.hidden);
     if (event.key === "Escape") {

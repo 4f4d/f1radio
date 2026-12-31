@@ -12,19 +12,27 @@ main.shell { padding-block: clamp(28px,4vw,52px) 72px }
 main.shell > h1 { font-size: clamp(34px,4.2vw,60px); line-height: 1.08; letter-spacing: -.049em }
 main.shell > .intro { color: var(--body); margin: 14px 0 30px; max-width: 70ch; font-size: clamp(16px,1.45vw,19px); line-height: 1.5 }
 main.shell h2 { font-size: clamp(23px,2.1vw,30px); line-height: 1.2; letter-spacing: -.036em }
-main.shell :where(input:not([type=range],[type=checkbox],[type=radio]), textarea) {
+main.shell :where(input:not([type=file],[type=range],[type=checkbox],[type=radio]), textarea) {
   color: var(--ink); background: var(--paper); border: 1px solid var(--muted); padding: 8px 12px;
   min-height: 44px; max-width: 100%; min-width: 0; font: inherit; font-size: 16px; border-radius: 5px;
 }
 main.shell :where(input) { accent-color: var(--link) }
-:where(button, a):is(.action, .secondary) {
+:where(button, a, label):is(.action, .secondary) {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
   padding: 9px 16px; border-radius: 5px; font-size: 15px; font-weight: 590; line-height: 1.35;
   background: var(--ink); color: var(--paper); text-decoration: none; border: 1px solid transparent;
 }
-:where(button, a).secondary { background: transparent; border-color: var(--rule); color: inherit }
-:is(.action, .secondary):hover:enabled, a:is(.action, .secondary):hover { border-color: currentColor; text-decoration: underline; text-underline-offset: 4px }
-main.shell button[disabled] { opacity: .52; cursor: default }
+:where(button, a, label).secondary { background: transparent; border-color: var(--rule); color: inherit }
+label.secondary { position: relative; cursor: pointer }
+label.secondary input[type=file] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+label.secondary:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px }
+.secondary:not(:disabled):hover { border-color: var(--muted); background-color: color-mix(in srgb, currentColor 7%, transparent) }
+.action:not(:disabled):hover { background-color: color-mix(in srgb, var(--ink) 86%, var(--paper)) }
+:where(.site-mast button, .jump-entry button, .jump, #share-search, .offline-button, .session-sample) { border-radius: 5px }
+:where(.site-mast button, .jump-entry button, .jump, #share-search, .offline-button, .session-sample):enabled:hover {
+  background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+button:disabled { opacity: .52; cursor: default }
 button[data-success] { position: relative }
 button[data-success]::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--mint) center / 24px no-repeat
@@ -48,6 +56,7 @@ button[data-success]::after {
     gap: 0; grid-template-columns: 1fr 1fr; border: 1px solid var(--rule); border-radius: 6px; padding: 8px;
     background: var(--paper); color: var(--ink); max-height: 65dvh; overflow: auto; box-shadow: 0 16px 32px #0002;
   }
+  .site-mast nav a[aria-current] { text-decoration: none; box-shadow: inset 3px 0 var(--orange); font-weight: 650; background: var(--tint) }
   .site-mast nav .compact { display: block }
   .site-mast nav a, .site-mast nav a[href*="pypi"] { display: block; min-height: 44px; padding: 11px 10px }
   .site-mast nav a:hover { color: inherit; background: var(--tint) }
@@ -63,7 +72,8 @@ button[data-success]::after {
   .page-end { gap: 2px 18px }
 }
 @media (prefers-reduced-motion:no-preference) {
-  button[data-success]::after, .site-mast .more[aria-expanded=true] + nav { animation: package-open 140ms ease-out }
+  button[data-success]::after { animation: confirm 160ms ease-out }
+  .site-mast .more[aria-expanded=true] + nav { animation: package-open 140ms ease-out }
   .site-mast .more svg { transition: transform .16s }
 }
 
@@ -71,7 +81,7 @@ button[data-success]::after {
 dialog.player { inset: 0; margin: 0; border: 0; padding: 0; width: 100%; height: 100%; max-width: none; max-height: none; color: inherit; background: transparent; overflow: visible }
 .player .film-head { justify-content: end; gap: 4px; color: inherit }
 .player .film-head button { color: inherit }
-.film-head .read-film { width: auto; border-radius: 4px; padding-inline: 10px; font-size: 15px; text-decoration: underline; text-underline-offset: .22em }
+.film-head .read-film { width: auto; border-radius: 4px; padding-inline: 10px; font-size: 15px }
 .film-head button:hover { background: #899ba52b }
 .film-head .modal-studio { margin: 0 auto 0 0; display: none }
 .film-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 0 22px; margin-top: 10px; font-size: 15px; font-weight: 540 }
@@ -93,11 +103,11 @@ body:has(.player:modal) { overflow: hidden }
 #spoken button:hover { background: #28363b }
 #spoken :focus-visible { outline-offset: -3px }
 #spoken time, .jump { font: 530 14px/1.5 ui-monospace, monospace; color: var(--salmon) }
-.jump { margin-right: 12px; color: var(--link); padding: 10px 4px; text-decoration: underline; text-underline-offset: .23em }
+.jump { margin-right: 12px; color: var(--link); padding: 10px 4px }
 .reels details p { margin-bottom: 5px }
 .result-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; justify-content: space-between }
 .result-links .annotation { margin: 0; padding-block: 5px }
-#share-search { font-size: 15px; color: var(--ink); font-weight: 550; text-decoration: underline; text-underline-offset: 4px; min-height: 44px }
+#share-search { font-size: 15px; color: var(--ink); font-weight: 550; padding: 0 8px; min-height: 44px }
 @media (max-width: 800px) {
   .player:modal { width: 100%; padding: 0 10px 12px }
   .player:modal:has(#spoken:not([hidden])) { grid-template-columns: minmax(0,1fr); grid-template-rows: 48px auto min(42dvh,360px) }
@@ -116,7 +126,7 @@ body:has(.player:modal) { overflow: hidden }
 }
 @media (prefers-reduced-motion:no-preference) {
   .player:modal { animation: package-open 160ms ease-out }
-  .site-mast a, .more, .secondary, .action, #modes button, .studio-tools button, #log button {
+  .site-mast a, button, label.secondary, a.secondary, a.action {
     transition: color 130ms, background-color 130ms, border-color 130ms;
   }
   #drivers i { transition: --n .28s ease-out }
@@ -124,15 +134,27 @@ body:has(.player:modal) { overflow: hidden }
 }
 @property --n { syntax: "<number>"; inherits: true; initial-value: 0 }
 
+@media (forced-colors: active) {
+  button:is([aria-pressed=true], [aria-current]), .site-mast nav a[aria-current] {
+    outline: 2px solid Highlight; outline-offset: -4px;
+  }
+}
+
 /* Use the same baseline and active mark in the header, editor and docs. */
 .site-mast { gap: clamp(10px, 1.65vw, 24px) }
 .site-mast nav { font-size: 15px; gap: clamp(16px, 1.75vw, 28px) }
 .site-mast :is(a,button) { -webkit-tap-highlight-color: transparent }
-.site-mast .finder { display: inline-flex; justify-content: center; align-items: center; gap: 9px; height: 44px; min-width: 44px }
+.site-mast .more[aria-expanded=true] { background: var(--panel) }
+.site-mast .finder { display: inline-flex; justify-content: center; align-items: center; gap: 8px; padding-inline: 7px; height: 44px; min-width: 44px }
 .finder svg { width: 19px; height: 19px }
-.finder kbd { font: 510 12px/1.3 "Public Sans", system-ui, sans-serif; padding: 3px 5px; border: 1px solid currentColor; opacity: .8; border-radius: 4px; white-space: nowrap }
+/* The photo header stays dark even when the page is light. */
+.finder kbd {
+  font: 560 12px/1.3 "Public Sans", system-ui, sans-serif; white-space: nowrap; padding: 3px 6px;
+  background: transparent; color: inherit; border: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 45%, transparent);
+}
 .local-label { color: var(--muted); font-size: 14px }
-.site-mast .finder:hover, .page-end a:hover { color: var(--link) }
+.page-end a:hover { color: var(--link) }
 body:has(.jump-menu:modal,.copy-manual:modal) { overflow: hidden }
 .jump-menu {
   color: var(--ink); background: var(--paper); padding: 0; width: min(580px,94vw); max-height: 85dvh;
@@ -170,7 +192,6 @@ main.shell .race-open h2 { font-size: 21px }
 .reels .jump { min-width: 56px; min-height: 44px; margin-right: 8px; font: 500 14px/1.2 ui-monospace, monospace }
 .reels details p:has(.jump) { display: grid; grid-template-columns: 64px 92px 1fr; gap: 0 10px; align-items: baseline; padding: 5px 10px; margin: 0; max-width: 100%; border-top: 1px solid var(--rule); font-size: 16px }
 .reels details p:has(.jump[aria-current]) { background: var(--tint); box-shadow: inset 3px 0 var(--orange); color: var(--ink) }
-.reels .jump:hover { text-decoration: underline; color: var(--link) }
 @media (max-width: 1100px) {
   .finder kbd { display: none }
   .site-mast { gap: 10px }
@@ -181,7 +202,6 @@ main.shell .race-open h2 { font-size: 21px }
 @media (max-width: 800px) {
   .site-mast, main.shell:not(.reels), .page-end { width: min(90%, 690px) }
   .site-mast.menu-ready .more[aria-expanded=true] + nav { padding: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .site-mast nav a[aria-current] { text-decoration: none; box-shadow: inset 3px 0 var(--orange); font-weight: 650; background: var(--tint) }
   .page-end { margin-bottom: 14px; gap: 2px 18px }
   .page-end a { display: flex; align-items: center; min-height: 44px }
 }
@@ -200,8 +220,7 @@ main.shell .race-open h2 { font-size: 21px }
   .jump-menu[open] { animation: package-open 150ms ease-out }
   .select-field select, .switcher button, .reels details p { transition: border-color .16s, background-color .16s }
 }
-.offline-button { min-height: 44px; font-size: 15px; white-space: nowrap; text-decoration: underline; text-underline-offset: .23em }
-.offline-button:hover { color: var(--link) }
+.offline-button { min-height: 44px; font-size: 15px; white-space: nowrap; padding-inline: 8px }
 .offline-dialog p { margin-block: 12px; font-size: 16px; color: var(--body) }
 .offline-dialog > div { display: flex; flex-wrap: wrap; gap: 10px }
 
@@ -220,8 +239,7 @@ main.shell:has(#session-picker) > .intro { font-size: 16px; margin: 7px 0 14px; 
 .session-kicker::first-letter { text-transform: uppercase }
 .session-actions { justify-content: flex-end; gap: 6px 10px }
 .session-actions button { min-height: 44px }
-.session-actions button:first-child { background: var(--ink); color: var(--paper); border-color: var(--ink) }
-.session-actions .session-sample { text-decoration: underline; text-underline-offset: .2em; padding: 4px 10px }
+.session-actions .session-sample { padding: 4px 10px }
 .session-status { grid-column: 1/-1; font-size: 14px; color: var(--muted); overflow-wrap: anywhere }
 .session-status:empty { display: none }
 @media (max-width: 840px) {
@@ -229,7 +247,7 @@ main.shell:has(#session-picker) > .intro { font-size: 16px; margin: 7px 0 14px; 
   .session-actions { justify-content: start }
 }
 @media (max-width: 480px) {
-  .session-actions :is(button.secondary,button.session-sample) { font-size: 14px; padding-inline: 10px }
+  .session-actions button { font-size: 14px; padding-inline: 10px }
   .session-heading { gap: 4px 8px }
   #session-picker { margin-bottom: 16px }
   .session-heading strong { font-size: 15px }
