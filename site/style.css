@@ -35,10 +35,10 @@ html { scroll-padding-top: 24px }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 420 17px/1.55 "Public Sans", system-ui, sans-serif }
 a { color: inherit; text-decoration-thickness: .07em; text-underline-offset: .23em }
 a:hover { text-decoration-color: var(--orange) }
-summary:focus-visible, video:focus-visible, a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px }
+summary:focus-visible, textarea:focus-visible, video:focus-visible, a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px }
 button, select { font: inherit; color: inherit; cursor: pointer }
 button { background: transparent; border: 0; padding: 0; display: inline-grid; place-items: center }
-button:active { transform: translateY(1px) }
+button:enabled:active, label.secondary:active { transform: translateY(1px) }
 button svg, a svg { width: 20px; height: 20px; vertical-align: middle }
 code, kbd, samp {
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
@@ -61,7 +61,6 @@ h1,h2 { font-weight: 630; text-wrap: balance }
 .mast nav svg { width: 16px; margin-left: 6px; vertical-align: -4px }
 #theme { display: inline-flex; justify-content: center; gap: 7px; min-height: 44px; min-width: 76px; border-radius: 5px; font-size: 15px }
 #theme span { min-width: 2.5em; text-align: left }
-#theme:hover { background: var(--panel) }
 #theme svg { display: block; width: 21px; height: 21px; margin: 0 }
 [data-theme="dark"] .sun, [data-theme="light"] .moon { display: none }
 .race { background: #10171c; color: #f9fbfa; padding: clamp(24px,2.4vw,36px); border-radius: 6px }
@@ -176,6 +175,7 @@ h1,h2 { font-weight: 630; text-wrap: balance }
 .cues button:hover { background: #293a43 }
 .cues button[aria-current] { color: #091815; background: var(--mint) }
 .cues button + button[aria-current] { background: #ff9885 }
+.cues button[aria-current]:hover { box-shadow: inset 0 0 0 2px #fff }
 .cues samp { font-size: 14px; line-height: 1.35 }
 .gap { font-size: 15px; gap: 10px; min-height: 56px; cursor: pointer; width: fit-content; color: #e2e9ed }
 .gap input { width: 17px; height: 17px; margin: 0; accent-color: var(--mint); flex: none }
@@ -195,7 +195,8 @@ h1,h2 { font-weight: 630; text-wrap: balance }
   #line { font-size: clamp(15px,4.4vw,20px) }
   .transport { padding-block: 6px; font-size: 14px }
   .cues button { flex-direction: column; align-items: flex-start; font-size: 14px; padding: 8px 10px }
-  .cues samp { font-size: 12px }
+  .cues button[aria-current]:hover { box-shadow: inset 0 0 0 2px #fff }
+.cues samp { font-size: 12px }
   .gap { font-size: 14px }
 }
 .report { background: var(--tint); padding-block: clamp(42px,4.4vw,70px) }
@@ -318,7 +319,7 @@ h2 { font-size: clamp(32px,2.8vw,44px); letter-spacing: -.034em; line-height: 1.
   .queries { font-size: 14px; gap: 6px }
 }
 @media (forced-colors: active) {
-  .filters input:checked + span, .chapters button[aria-current] span { text-decoration: underline 3px }
+  .filters input:checked + span, .chapters button[aria-current] span { outline: 2px solid Highlight }
   .filters label:has(:focus-visible) { outline-color: Highlight }
 }
 .console { background: #10171c; color: #e2e9ed; border-radius: 5px; padding: 6px 24px 22px }
@@ -593,7 +594,7 @@ video { display: block; width: 100%; height: auto; aspect-ratio: 16/9; backgroun
     }
   }
 }
-@keyframes package-open { from { opacity: 0; transform: translateY(-3px) } }
+@keyframes package-open { from { transform: translateY(-3px) } }
 @keyframes confirm { 0% { opacity: .45; transform: scale(.75) } 65% { transform: scale(1.13) } }
 @keyframes arrive { from { opacity: .72; transform: translateY(8px) } }
 @keyframes settle { from { scale: 1.035 } }

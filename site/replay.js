@@ -684,11 +684,21 @@
     e.target.value = "";
   };
   let swipe = null;
-  q("log").addEventListener("pointerdown", (e) => (swipe = e.clientX));
-  q("log").addEventListener("pointerup", (e) => {
-    if (swipe !== null && Math.abs(e.clientX - swipe) > 70)
-      (e.clientX < swipe ? q("next") : q("previous")).click();
+  const log = q("log");
+  log.addEventListener("pointerdown", (e) => {
+    swipe = e.isPrimary && e.pointerType === "touch"
+      ? { id: e.pointerId, x: e.clientX, y: e.clientY }
+      : null;
+  });
+  log.addEventListener("pointercancel", () => { swipe = null; });
+  log.addEventListener("lostpointercapture", () => { swipe = null; });
+  log.addEventListener("pointerup", (e) => {
+    if (swipe?.id !== e.pointerId) return;
+    const dx = e.clientX - swipe.x;
+    const dy = e.clientY - swipe.y;
     swipe = null;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5)
+      (dx < 0 ? q("next") : q("previous")).click();
   });
   addEventListener("radio:stop", stop);
   document.addEventListener("visibilitychange", () => {

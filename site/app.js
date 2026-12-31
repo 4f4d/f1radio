@@ -195,10 +195,19 @@
   dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
   document.addEventListener("keydown", event => {
     if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey) ||
-        event.altKey || event.defaultPrevented || document.querySelector("dialog:modal")) return;
-    if (document.getElementById("doc-search")) return;
+        event.altKey || event.shiftKey || event.isComposing || event.defaultPrevented ||
+        document.querySelector("dialog:modal")) return;
+    const docs = document.getElementById("doc-search");
+    if (event.target !== docs && (event.target.isContentEditable ||
+        event.target.matches?.("textarea, input:not([type=checkbox],[type=radio],[type=range],[type=file])"))) return;
     event.preventDefault();
-    openSearch();
+    if (docs) {
+      close();
+      docs.focus();
+      docs.select();
+    } else {
+      openSearch();
+    }
   });
 
 
