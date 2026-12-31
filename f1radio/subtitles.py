@@ -66,11 +66,13 @@ def render_subtitles(cues: Iterable[Caption], format: str) -> str:
     return header + "\n\n".join(blocks) + "\n"
 
 
-def _read_stamp(value, separator):
+def _read_stamp(value, separator, cue=None):
     hours = r"([0-9]{2,6}):" if separator == "," else r"(?:([0-9]{2,6}):)?"
     match = re.fullmatch(hours + r"([0-5][0-9]):([0-5][0-9])" + re.escape(separator)
                          + r"([0-9]{3})", value)
     if not match:
+        if cue is not None:
+            raise ValueError(f"Invalid subtitle timestamp at cue {cue}")
         raise ValueError("Invalid subtitle timestamp")
     h, m, s, ms = map(int, match.groups("0"))
     return ((h * 3600 + m * 60 + s) * 1000 + ms) / 1000
@@ -101,7 +103,7 @@ def parse_subtitles(text: str, format: str) -> tuple[Caption, ...]:
         times = re.fullmatch(r"(\S+)[ \t]+-->[ \t]+(\S+)", lines.pop(0))
         if not times:
             raise ValueError(f"Invalid timing line at cue {n}")
-        start, end = (_read_stamp(part, separator) for part in times.groups())
+        start, end = (_read_stamp(part, separator, cue=n) for part in times.groups())
         if result and start < result[-1].start:
             raise ValueError("Expected captions in start-time order")
         body = "\n".join(lines)
