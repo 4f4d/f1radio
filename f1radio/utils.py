@@ -114,7 +114,8 @@ def parse_time(time_str: str) -> timedelta:
         timedelta representing the time.
 
     Raises:
-        ValueError: If the time string format is unrecognized.
+        ValueError: If the format is unrecognized, seconds exceed 59, or
+            the minutes field in HH:MM:SS exceeds 59.
     """
     time_str = time_str.strip()
 
@@ -122,6 +123,8 @@ def parse_time(time_str: str) -> timedelta:
     match = re.match(r"^(\d+):(\d{2}):(\d{2})(?:\.(\d+))?$", time_str)
     if match:
         hours, minutes, seconds = int(match.group(1)), int(match.group(2)), int(match.group(3))
+        if minutes >= 60 or seconds >= 60:
+            raise ValueError(f"Minutes and seconds must be below 60 in HH:MM:SS: '{time_str}'")
         microseconds = 0
         if match.group(4):
             frac = match.group(4).ljust(6, "0")[:6]
@@ -132,18 +135,13 @@ def parse_time(time_str: str) -> timedelta:
     match = re.match(r"^(\d+):(\d{2})(?:\.(\d+))?$", time_str)
     if match:
         minutes, seconds = int(match.group(1)), int(match.group(2))
+        # In MM:SS the leading field is elapsed minutes, not a clock field.
+        if seconds >= 60:
+            raise ValueError(f"Seconds must be below 60 in MM:SS: '{time_str}'")
         microseconds = 0
         if match.group(3):
             frac = match.group(3).ljust(6, "0")[:6]
             microseconds = int(frac)
-        return timedelta(minutes=minutes, seconds=seconds, microseconds=microseconds)
-
-    # Handle "M:SS.mmm" (lap time format like "1:32.456")
-    match = re.match(r"^(\d+):(\d{2})\.(\d+)$", time_str)
-    if match:
-        minutes, seconds = int(match.group(1)), int(match.group(2))
-        frac = match.group(3).ljust(6, "0")[:6]
-        microseconds = int(frac)
         return timedelta(minutes=minutes, seconds=seconds, microseconds=microseconds)
 
     raise ValueError(f"Unrecognized time format: '{time_str}'")

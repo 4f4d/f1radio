@@ -91,6 +91,17 @@ class TestParseTime:
         result = parse_time("00:00:00")
         assert result == timedelta(0)
 
+    @pytest.mark.parametrize("value", ["1:60", "1:60.5", "01:60:00", "01:00:99.5"])
+    def test_out_of_range_clock_fields(self, value):
+        with pytest.raises(ValueError):
+            parse_time(value)
+
+    def test_elapsed_minutes_can_exceed_an_hour(self):
+        assert parse_time("90:00") == timedelta(minutes=90)
+
+    def test_last_microsecond_of_an_hour(self):
+        assert parse_time("01:59:59.999999") == timedelta(hours=2, microseconds=-1)
+
     def test_invalid(self):
         with pytest.raises(ValueError, match="Unrecognized time format"):
             parse_time("invalid")

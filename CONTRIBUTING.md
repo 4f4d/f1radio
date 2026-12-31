@@ -48,16 +48,22 @@ python -m build
 python -m twine check --strict dist/*
 ```
 
-Activate a fresh virtual environment. Run `python -m pip install` followed by the exact path to the wheel in `dist/`. From the repository root, use that environment's Python for the checks below. For another release, replace `2.1.0` with the expected version from [the version file](f1radio/_version.py).
+Activate a fresh virtual environment. Run `python -m pip install` followed by the exact path to the wheel in `dist/`. From the repository root, use that environment's Python for the checks below. For another release, replace `2.2.0` with the expected version from [the version file](f1radio/_version.py).
 
 ```sh
-python -I tools/check_install.py 2.1.0
+python -I tools/check_install.py 2.2.0
 python -I examples/offline_replay.py
 python -I examples/offline_transcripts.py
 python -I examples/offline_analysis.py
 ```
 
 The first check compares the installed package, metadata and CLI version. It verifies timeline cutoffs, simultaneous clip IDs, schemas and an empty ranked search. A wrong version must fail. The examples exercise rewinding, caption search, repeated cuts and review of a fictional exchange. All four checks use temporary files and run offline.
+
+## Check the website examples
+
+Run `python -m http.server 8000 --bind 127.0.0.1 --directory site` and open [the local site](http://127.0.0.1:8000/). Compare the search controls with the [offline demo](docs/demo.md). For “box”, literal search finds both instructions and ranked search drops “Do not box, stay out.”
+
+To check caption timing, run the [Python example](docs/integration.md#how-do-i-caption-fuel-saving-calls-in-race-order) in fresh directories. Compare `fuel-cut/fuel.srt` with [the site download](site/assets/fuel.srt). Both should switch from BBB to AAA at 2.5 seconds. Keep generated libraries and output files out of commits.
 
 ## License
 

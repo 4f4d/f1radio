@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Developer playground — f1radio</title>
+  <meta name="description" content="Compare Python, command-line and JSON examples from five fictional team radio calls. Try the terminal browser with your keyboard or touch.">
+  <meta name="theme-color" content="#f8f8f6">
+  <link rel="canonical" href="https://4f4d.github.io/f1radio/developers.html">
+  <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+  <script src="theme.js?v=220"></script>
+  <link rel="stylesheet" href="assets/font.css?v=public-sans">
+  <link rel="stylesheet" href="style.css?v=220-4">
+  <link rel="stylesheet" href="app.css?v=220-4">
+  <link rel="stylesheet" href="developers.css?v=220-4">
+  <script defer src="app.js?v=220-4"></script>
+  <script defer src="developers.js?v=220"></script>
+</head>
+<body class="developers">
+<a class="skip" href="#main">Skip to content</a>
+<header class="shell mast site-mast">
+  <a class="home" href="./" rel="home" aria-label="f1radio home"><svg aria-hidden="true" viewBox="0 0 53 36"><path fill="currentColor" d="M12 1h9L10 35H1zm15 0h9L25 35h-9zm15 0h9L40 35h-9z"/></svg>f1radio</a>
+  <button type="button" class="more" aria-expanded="false" aria-controls="site-nav">Explore<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m2 5 6 6 6-6" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+  <nav aria-label="Main" id="site-nav">
+    <a href="./#start">Install</a>
+    <a href="coverage.html">Coverage</a>
+    <a href="replay.html">Replay</a>
+    <a href="studio.html">Studio</a>
+    <a href="developers.html" aria-current="page">Developers</a>
+    <a href="docs.html">Docs</a>
+    <a href="https://github.com/4f4d/f1radio">GitHub</a>
+    <a href="changelog.html" class="compact">Changelog</a>
+    <a href="films.html" class="compact">Films</a>
+    <a href="https://pypi.org/project/f1radio/" class="compact">PyPI</a>
+  </nav>
+  <button type="button" id="theme" aria-label="Dark mode" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-10.8A8.9 8.9 0 1 0 20.8 14Z"/>
+        <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+      </svg>
+      <span></span>
+    </button>
+</header>
+<main class="shell" id="main">
+  <h1>Developer playground</h1>
+  <p class="intro">Explore five fictional radio calls in code or <a href="#terminal">try the terminal</a>. These are saved results from f1radio 2.1.0. No code runs on a server.</p>
+  <noscript>Enable JavaScript to switch examples and use the simulator. Run <code>f1radio demo</code> locally for a text walkthrough.</noscript>
+  <p role="alert" id="load-error" hidden>Examples couldn’t load. Reload the page or run <code>f1radio demo</code> locally.</p>
+  <section id="examples" aria-label="Code examples" hidden>
+    <div class="workbench">
+      <div class="picker">
+        <label>Task
+          <span class="select-field"><select id="task">
+            <option value="ranked">Ranked search</option>
+            <option value="literal">Literal search</option>
+            <option value="review">Review drafts</option>
+            <option value="groups">Group conversations</option>
+            <option value="project">Inspect the fuel project</option>
+          </select><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </label>
+        <label id="phrase-label">Phrase
+          <span class="select-field"><select id="phrase">
+            <option value="save-fuel">save fuel</option>
+            <option value="stay-out">stay out</option>
+            <option value="box">box</option>
+            <option value="cancel-the-stop">cancel the stop</option>
+            <option value="lift-and-coast">lift and coast</option>
+          </select><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </label>
+        <p id="lesson"></p>
+      </div>
+      <div class="sample">
+        <div class="sample-head">
+          <div role="group" aria-label="Example format" id="formats">
+            <button data-format="python">Python</button>
+            <button data-format="cli">CLI</button>
+            <button data-format="json">JSON</button>
+          </div>
+          <button id="copy-code">Copy code</button>
+        </div>
+        <pre><code id="code"></code></pre>
+        <div class="sample-head"><span id="result-title">Output</span><button id="copy-output">Copy output</button></div>
+        <pre tabindex="0" aria-labelledby="result-title" id="result"></pre>
+      </div>
+    </div>
+    <div class="local">
+      <div><h2>Run it locally</h2>
+        <p>Set up the demo once in a folder where <code>radio-demo</code> doesn’t exist. Run the example above from that same folder.</p>
+      </div>
+      <div class="snippet"><pre><code id="setup">python -m pip install f1radio
+f1radio demo --output radio-demo</code></pre><button class="secondary" data-snippet="setup">Copy setup</button></div>
+    </div>
+  </section>
+
+  <section id="terminal" aria-labelledby="terminal-title">
+    <h2 id="terminal-title">Terminal simulator</h2>
+    <p>Try the Speech view with a keyboard or tap the controls. Start with F2 to find “Lift and coast”, then F3 and V to compare drafts. This simulation has no audio and keeps picks only until you reset or reload.</p>
+    <div id="console" role="group" aria-label="Speech simulator" tabindex="0" hidden>
+      <div class="screen-top"><strong>f1radio / Speech</strong><span>2026 Example GP · Race</span><button data-key="reset">Reset</button></div>
+      <div class="keys" id="modes">
+        <button data-key="search">Literal</button>
+        <button data-key="F2"><kbd>F2</kbd> Ranked</button>
+        <button data-key="F3"><kbd>F3</kbd> Review</button>
+        <button data-key="F4"><kbd>F4</kbd> Conversations</button>
+        <button data-key="c"><kbd>C</kbd> Project (<span id="count">0</span>)</button>
+      </div>
+      <div class="screen-content">
+        <div id="view-bar">
+          <label>Phrase <span class="select-field"><select id="query"></select><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></label>
+          <span id="status"></span>
+        </div>
+        <div id="rows"></div>
+        <div id="detail" role="status"></div>
+      </div>
+      <div class="keys" id="actions">
+        <button data-key="ArrowUp" aria-label="Previous row"><kbd>↑</kbd></button>
+        <button data-key="ArrowDown" aria-label="Next row"><kbd>↓</kbd></button>
+        <button data-key="v"><kbd>V</kbd> Versions</button>
+        <button data-key="ArrowLeft"><kbd>←</kbd> Previous</button>
+        <button data-key="ArrowRight"><kbd>→</kbd> Next</button>
+        <button data-key="a"><kbd>A</kbd> Add pick</button>
+        <button data-key="A"><kbd>Shift+A</kbd> Add group</button>
+        <button data-key="remove">Remove pick</button>
+        <button data-key="Escape"><kbd>Esc</kbd> Back</button>
+      </div>
+    </div>
+    <div class="local">
+      <div><h2>Open the full browser</h2><p>The offline demo creates a temporary library. Edits disappear when you quit.</p></div>
+      <div class="snippet"><pre><code id="install-tui">python -m pip install "f1radio[tui]"
+f1radio demo --tui</code></pre><button class="secondary" data-snippet="install-tui">Copy setup</button></div>
+    </div>
+  </section>
+</main>
+<footer class="shell page-end">
+  <a href="./">f1radio</a>
+  <a href="docs.html">Documentation</a>
+  <a href="films.html">Films and credits</a>
+  <a href="changelog.html">Changelog</a>
+  <a href="https://pypi.org/project/f1radio/">PyPI</a>
+  <a href="https://github.com/4f4d/f1radio">GitHub</a>
+</footer>
+</body>
+</html>

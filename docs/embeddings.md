@@ -15,7 +15,7 @@ this step. For an isolated machine, transfer the directory and compatible
 Python wheels on disk. No API key, hosted database or paid service is needed.
 
 ```sh
-python -m pip install 'f1radio[semantic]==2.0.0'
+python -m pip install "f1radio[semantic]"
 base=https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41
 mkdir -p models/minilm
 curl --fail --location "$base/onnx/model.onnx" -o models/minilm/model.onnx
