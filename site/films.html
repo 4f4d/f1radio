@@ -12,8 +12,8 @@
   <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
   <script src="theme.js?v=220"></script>
   <link rel="stylesheet" href="assets/font.css?v=public-sans">
-  <link rel="stylesheet" href="style.css?v=220">
-  <link rel="stylesheet" href="app.css?v=220">
+  <link rel="stylesheet" href="style.css?v=220-3">
+  <link rel="stylesheet" href="app.css?v=220-3">
   <script defer src="app.js?v=220"></script>
 </head>
 <body class="films">
@@ -139,8 +139,7 @@
         else item.removeAttribute("aria-current");
       }
     };
-    film.addEventListener("timeupdate", updateLine);
-    film.addEventListener("ended", updateLine);
+    for (const event of ["timeupdate", "seeking", "seeked", "loadedmetadata", "ended"]) film.addEventListener(event, updateLine);
     film.addEventListener("play", () => {
       for (const other of films) {
         if (other !== film) other.pause();

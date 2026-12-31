@@ -14,7 +14,8 @@
     speed = 12,
     corrections = new Map(),
     active = -1,
-    reveal = false;
+    reveal = false,
+    miniFrame = 0;
   const sources = [],
     rows = new Map();
   const originalPath = q("lap").getAttribute("d");
@@ -30,6 +31,29 @@
   const startOf = (c) => c.start + offset + (corrections.get(c.clip_id) || 0),
     endOf = (c) => startOf(c) + c.duration_seconds;
   const max = () => Number(q("position").max);
+  function setRangeProgress(input, value) {
+    const min = Number(input.min || 0),
+      maxValue = Number(input.max || 100),
+      span = maxValue - min,
+      percent = span > 0 ? Math.max(0, Math.min(100, ((value - min) / span) * 100)) : 0;
+    input.style.setProperty("--progress", percent + "%");
+  }
+  function syncMini() {
+    const compact = matchMedia(
+      "(max-width: 800px), (max-width: 1000px) and (max-height: 500px) and (orientation: landscape)",
+    ).matches;
+    const map = document.querySelector(".map"),
+      box = map?.getBoundingClientRect(),
+      mapVisible = !!box && box.bottom > 12 && box.top < innerHeight - 72;
+    q("mini-player").hidden = !calls.length || !compact || mapVisible;
+  }
+  function queueMiniSync() {
+    if (miniFrame) return;
+    miniFrame = requestAnimationFrame(() => {
+      miniFrame = 0;
+      syncMini();
+    });
+  }
   const fingerprint = (value) => {
     let a = 2166136261,
       b = 2246822519;
@@ -152,9 +176,9 @@
     active = -2;
     reveal = q("spoilers").checked = false;
     q("offset").value = "0";
-    q("offset-summary").textContent = "0.0 s";
+    labelOffset();
     q("replay").hidden = !calls.length;
-    q("mini-player").hidden = !calls.length;
+    syncMini();
     q("loading").hidden = !!calls.length;
     q("log").replaceChildren();
     q("points").replaceChildren();
@@ -323,6 +347,7 @@
     q("clock").textContent = stamp(elapsed) + (relative() ? "" : " UTC");
     q("elapsed").textContent = fmt(elapsed) + " / " + fmt(max());
     q("position").value = String(elapsed);
+    setRangeProgress(q("position"), elapsed);
     q("position").setAttribute(
       "aria-valuetext",
       fmt(elapsed) + ", " + stamp(elapsed) + (relative() ? "" : " UTC"),
@@ -487,6 +512,7 @@
   function labelOffset() {
     q("offset-summary").textContent =
       (offset > 0 ? "+" : "") + offset.toFixed(1) + " s";
+    setRangeProgress(q("offset"), offset);
   }
   function nudgeSelected(delta) {
     const c = calls[active];
@@ -543,6 +569,8 @@
     render(Number(q("position").value));
     if (resume) play();
   };
+  addEventListener("scroll", queueMiniSync, { passive: true });
+  addEventListener("resize", queueMiniSync, { passive: true });
   q("gap-speed").onchange = () => {
     speed = Number(q("gap-speed").value);
     if (playing) play();

@@ -139,12 +139,14 @@ h1,h2 { font-weight: 630; text-wrap: balance }
 .film-head button { width: 44px; height: 44px; flex: none; border-radius: 50%; color: white }
 .film-head button:hover { background: var(--panel) }
 .chapters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin-top: 10px }
-.chapters button { text-align: left; gap: 6px; min-width: 0; color: white }
+.chapters button { text-align: left; gap: 6px; min-width: 0; min-height: 44px; padding: 4px; color: white; border-radius: 4px }
 .chapters img { width: 100%; height: auto; border-radius: 3px; aspect-ratio: 2.65; object-fit: cover }
 .chapters span { display: flex; align-items: baseline; justify-content: space-between; width: 100%; font-weight: 550; font-size: 16px; line-height: 1.4 }
 .chapters time { color: #c6d1d6; font-size: 14px; font-weight: 450; font-variant-numeric: tabular-nums }
 .chapters button:is(:hover,[aria-current]) img { outline: 2px solid var(--orange); outline-offset: 2px }
 .chapters button:is(:hover,[aria-current]) span { color: var(--salmon) }
+.chapters button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px }
+.chapters button[aria-current] { background: rgb(255 255 255 / .06) }
 .sample-row { display: grid; align-items: center; grid-template-columns: .8fr 1.2fr; gap: clamp(45px,7vw,120px); padding-block: clamp(54px,5.2vw,84px) }
 .sample-text p { font-size: 19px; color: var(--body); max-width: 36ch; margin-block: 18px }
 .sample-text h2 { font-size: clamp(38px,3.5vw,58px); font-weight: 670; letter-spacing: -.047em; line-height: 1 }
@@ -167,14 +169,7 @@ h1,h2 { font-weight: 630; text-wrap: balance }
 #play { width: 44px; height: 44px; border-radius: 50%; background: #f3f5f5; color: #10171c; flex: none }
 #play:hover { background: var(--mint) }
 #play svg { height: 18px }
-#seek { cursor: pointer; accent-color: var(--salmon); flex: 1; height: 44px; margin: 0; min-width: 40px }
-@media (forced-colors: none) {
-  #seek { appearance: none; background: transparent }
-  #seek::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--salmon) var(--played), #4a5a64 var(--played)) }
-  #seek::-webkit-slider-thumb { appearance: none; background: #fff; width: 14px; height: 14px; margin-top: -5px; border-radius: 50% }
-  #seek::-moz-range-track { height: 4px; background: #4a5a64 }
-  #seek::-moz-range-progress { height: 4px; background: var(--salmon) }
-}
+#seek { flex: 1; min-width: 40px }
 #counter { white-space: nowrap; font-variant-numeric: tabular-nums }
 .cues { gap: 4px }
 .cues button { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 10px; min-height: 50px; background: #1e2a32; padding: 10px 14px; color: #c8d4db; font-size: 15px; border-radius: 3px }
