@@ -41,7 +41,7 @@ from f1radio.embeddings import Embedder, MiniLM
 from f1radio.benchmark import run_benchmark
 from f1radio.conversations import Conversation, radio_conversations, duplicate_recordings
 from f1radio.index import sync_index
-from f1radio.quality import ReviewItem, aliases, remove_alias, review_queue, risks, set_alias
+from f1radio.quality import ReviewItem, aliases, remove_alias, review_queue, risks, set_alias, uncertain_words
 from f1radio.strategy import concepts
 from f1radio.ranked import RankedHit, ranked_search, similar
 from f1radio.transcripts import Caption, Transcript, TranscriptStore, Word
@@ -80,6 +80,7 @@ __all__ = [
     "remove_alias",
     "review_queue",
     "risks",
+    "uncertain_words",
     "set_alias",
     "concepts",
     "RankedHit",

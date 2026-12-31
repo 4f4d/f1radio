@@ -100,6 +100,18 @@ Exact digital silence produces no cues. Review flags include
 An unflagged draft can still be wrong. A car code identifies a channel,
 which can also carry the engineer's voice.
 
+## Timing recovery and confidence
+
+When Whisper returns a broken word interval, f1radio checks the local waveform for a pause of at least 200 ms. It can retry the words following that pause or decode a complete caption with a shorter silent lead-in. The same local model runs at most two extra decodes per recording interval. A replacement must reproduce the wording exactly, in order, within the original caption bounds. The replay marker and caption times stay fixed.
+
+- `word_timing_recovered` records a successful retry. Word times are still estimates.
+- `invalid_word_timing` means some word marks could not be trusted. The affected caption retains its text and times. Both flags can occur when one caption was recovered and another still needs review.
+- `low_word_confidence` marks timed draft words with a model score below 0.5, including runs without a roster. The CLI shows up to five examples per row with interval-relative times. `f1radio.uncertain_words(record)` returns all flagged draft words. The `low_word_indices=` flag stores their zero-based positions among timed draft words in caption order. Reviewed text can differ.
+
+The summary counts input rows, including cached drafts. A low score is a cue to listen. High scores do not guarantee correctness. For a second look, run `f1radio review --uncertain --library drafts`.
+
+The new `timing_recovery=silence_crop_v1` setting gives Whisper drafts a distinct cache key. Rerunning `transcribe` on older libraries can take time and disk space on the first pass. Prior drafts and human reviews remain available. The new draft does not displace a human review.
+
 ## Python integration
 
 ```python

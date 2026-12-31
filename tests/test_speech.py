@@ -209,3 +209,84 @@ class MockSamples:
     def __truediv__(self, value):
         assert value == 32768
         return [0.5] * 2400
+
+
+def test_silence_aware_recovery_requires_exact_text_and_valid_marks():
+    numpy = pytest.importorskip("numpy")
+    from f1radio.transcripts import Caption, Word
+
+    pcm = numpy.full(16000 * 4, 0.2, dtype=numpy.float32)
+    pcm[16000:16000 + 5000] = 0  # 310 ms pause ending at 1.31s
+    pcm[16000 + 5000:] = 0.2
+    raw = [dict(start=0.0, end=2.5, text="Back. Stay on slicks", words=[
+        dict(start=.1, end=.4, word="Back.", probability=.9),
+        dict(start=1.5, end=1.5, word=" Stay", probability=.9),
+        dict(start=1.5, end=1.7, word=" on", probability=.9),
+        dict(start=1.7, end=2.0, word=" slicks", probability=.9),
+    ])]
+    class Model:
+        calls = 0
+        def transcribe(self, audio, **kwargs):
+            self.calls += 1
+            assert kwargs["word_timestamps"]
+            return {"segments": [dict(text="Stay on slicks", words=[
+                dict(start=.05, end=.2, word=" Stay", probability=.91),
+                dict(start=.2, end=.4, word=" on", probability=.92),
+                dict(start=.4, end=.7, word=" slicks", probability=.93),
+            ])]}
+    model = Model()
+    assert speech._recover_word_timings(raw, pcm, model, numpy, duration=4,
+                                         kwargs={"word_timestamps": True})
+    caption = Caption(0, 2.5, "Back. Stay on slicks", tuple(
+        Word(word["start"], word["end"], word["word"]) for word in raw[0]["words"]))
+    assert [word.text for word in caption.words] == ["Back.", " Stay", " on", " slicks"]
+    assert caption.words[0].start == pytest.approx(.1)
+    assert caption.words[1].start == pytest.approx(1.36)
+    assert model.calls == 1
+
+
+def test_silence_aware_recovery_keeps_invalid_flag_when_text_changes():
+    numpy = pytest.importorskip("numpy")
+    pcm = numpy.full(16000 * 4, 0.2, dtype=numpy.float32)
+    pcm[16000:21000] = 0
+    raw = [dict(start=0.0, end=2.5, text="Stay on slicks", words=[
+        dict(start=1.5, end=1.5, word=" Stay"),
+        dict(start=1.5, end=1.7, word=" on"),
+        dict(start=1.7, end=2.0, word=" slicks"),
+    ])]
+    class Model:
+        def transcribe(self, audio, **kwargs):
+            return {"segments": [dict(text="Stay on the slicks", words=[])]}
+    assert not speech._recover_word_timings(raw, pcm, Model(), numpy, duration=4, kwargs={})
+    _, flags = speech._captions(raw, 4)
+    assert flags == ("invalid_word_timing",)
+
+
+def test_silence_aware_recovery_settings_are_auditable():
+    assert "timing_recovery=silence_crop_v1" in speech.WhisperEngine().settings
+
+
+def test_leading_pause_retries_whole_cue_and_caps_model_work(monkeypatch):
+    monkeypatch.setattr(speech, "_silence_ends", lambda pcm, numpy: (0.25, 3.25, 6.25))
+    raw = [dict(start=t, end=t + 2, text="Copy now", words=[
+        dict(start=t, end=t + 0.8, word="Copy"),
+        dict(start=t + 1, end=t + 1, word=" now")]) for t in (0, 3, 6)]
+    model = Mock()
+    model.transcribe.return_value = dict(segments=[dict(text="Copy now", words=[
+        dict(start=0, end=0.8, word="Copy"), dict(start=0.9, end=1.1, word=" now")])])
+    assert speech._recover_word_timings(raw, bytes(9 * 16000), model, None, duration=9, kwargs={})
+    assert model.transcribe.call_count == 2
+    cues, flags = speech._captions(raw, 9)
+    assert cues[0].words[0].start == pytest.approx(.1)
+    assert cues[1].words[1].start == pytest.approx(4)
+    assert not cues[2].words and "invalid_word_timing" in flags
+
+
+def test_retry_failure_keeps_the_original_cue(monkeypatch):
+    monkeypatch.setattr(speech, "_silence_ends", lambda pcm, numpy: (.8,))
+    raw = [dict(start=0, end=1, text="Stay", words=[dict(start=.9, end=.9, word="Stay")])]
+    model = Mock()
+    model.transcribe.side_effect = RuntimeError("decoder failed")
+    assert not speech._recover_word_timings(raw, bytes(16000), model, None, duration=1, kwargs={})
+    cues, flags = speech._captions(raw, 1)
+    assert cues[0].text == "Stay" and flags == ("invalid_word_timing",)

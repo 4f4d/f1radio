@@ -2,6 +2,8 @@
 
 Use `f1radio benchmark` to compare saved recognition drafts with your own references and test whether ranked search retrieves the expected calls. The command uses local files only. It does not decode audio or download a model. Query runs can create or refresh the same disposable index as ranked search.
 
+Run [the offline example](../examples/benchmark_offline.py) from a checkout with `python examples/benchmark_offline.py`. It creates temporary fictional calls, scores six types of search and prints an aggregate report. It needs only the base installation.
+
 ## Try a fictional control
 
 Save this as `checks.json` and run `f1radio benchmark checks.json`. This example runs without a library. It deliberately includes one reversed command, one changed gap and a name heard during silence.
@@ -55,6 +57,14 @@ print(report["retrieval"]["recall_at_3"])
 - A query requires a populated library and exactly one target. An `id` matches any hit on that transcript. A `text` target must occur as a contiguous whole-word phrase in the returned quote. Use a distinctive phrase to check the right part of a long recording. A `no_answer` target must be `true` and asserts that no result is relevant.
 - Ranked search uses current active text including reviews and aliases. A superseded transcript ID can still be scored as a speech draft but will miss in retrieval. Freeze the library and aliases for comparable runs.
 - Optional `commands` are independent human labels on speech or answerable queries. Use `pit_in`, `stay_out` (including “do not box”), `cancel_stop`, `conditional_pit` or `conditional_stay_out`. Use an empty list for no pit instruction. Omit the field to skip polarity evaluation on a row.
+
+### Compare releases
+
+Keep the same recordings, clip IDs, reference text and query labels. Use a separate library per version. Record the model, decoding settings and search backend. Use the same `--dictionary` and `--vocab-language` options as the searches under test. Include ambiguous calls and queries with no answer. Avoid deriving references from the drafts being scored.
+
+An answerable query can include a short `"category": "wet surface"` label (up to 64 characters and eight normalized words). Its normalized label appears in the report, so keep it free of private details. `retrieval.categories` groups top-one counts and recall at three by that label. No-answer cases count toward the overall false-positive rate.
+
+`speech.word_error_rate` is total normalized edits divided by total reference words. It can exceed 1 with insertions and is null for zero reference words. The `timing` section counts only saved draft rows with IDs. Coverage is the proportion of normalized words in captions with validated word marks. A complete set of marks can still be acoustically inaccurate. Recovered and unresolved counts refer to transcripts and can overlap.
 
 ## Read the report
 

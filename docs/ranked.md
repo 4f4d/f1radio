@@ -47,6 +47,39 @@ Use an exact concept label with `--strategy` to require its presence in a candid
 | Porpoising | `bouncing` |
 | Rain expected, raining now, rain has stopped, no rain | `rain_forecast`, `rain_now`, `rain_ended`, `no_rain` |
 
+## Direct and related results
+
+A broad `rain` search can find “standing water”, “wet track” or “heavy spray”. These are related observations about the track. They cannot establish that rain is falling or forecast. Use `rain now` or `rain expected` for those narrower questions. A qualified statement such as “no significant rain expected” has a separate label. The same distinction lets `visibility` find spray and `save fuel` find a target delta, even though a delta could be for another purpose.
+
+| Search | Other wording it can find |
+| --- | --- |
+| Tyre degradation | Graining, blistering, tyres falling away |
+| Overtake | Make the move, get a run, attack |
+| Damage | Broken endplate, floor damage |
+| Engine trouble | Misfire, engine overheating, loss of power |
+| Visibility | Cannot see, poor visibility |
+
+The terminal shows the reason and highlights the matched wording. In Python, use `hit.explanation` for display and `hit.reasons` and `hit.highlights` for structured evidence. For example, `related:rain<-standing_water` means a lower-priority match on a surface report. Direct concept matches rank higher. Literal search is unchanged.
+
+## Other languages and team phrases
+
+Use `--vocab-language` to add a small set of racing phrases in German (`de`), Spanish (`es`), French (`fr`) or Italian (`it`). This works in either direction on queries and transcripts. It does not translate full conversations or change the speech model. Check negatives and unfamiliar phrases against the original, especially where a call spans multiple captions.
+
+Save a UTF-8 JSON object as `team.json` to use local shorthand. The file can contain up to 256 unique spellings. Use printable phrases up to 128 characters. Paths and URLs are rejected.
+
+```json
+{"code amber": "save fuel", "river bend": "turn 12"}
+```
+
+```sh
+f1radio search "rain" --semantic --vocab-language it --library drafts
+f1radio search "save fuel" --semantic --dictionary team.json --library drafts
+```
+
+The first command can find “acqua stagnante”. The second can find “code amber”. The original quotes, transcript files and library aliases stay unchanged. A personal alias overrides a team entry, which overrides a bundled spelling. Longer phrases take priority and replacements run once. Use dictionaries you trust, since a mapping can change the interpretation of an instruction.
+
+Pass the same options to `similar`, `index` and `benchmark` for consistent results. Changing dictionaries can refresh the disposable index. In Python, `ranked_search`, `similar`, `sync_index` and `run_benchmark` accept `vocab_language="it"` and `dictionary={"code amber": "save fuel"}`.
+
 ## Find similar calls
 
 Copy a `transcript_id` or unambiguous `clip_id` from a JSON result. The source clip is excluded from the results. If there are several intervals or recording editions for that clip, use the full transcript ID.

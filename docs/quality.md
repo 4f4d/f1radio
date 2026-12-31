@@ -28,8 +28,8 @@ channel and neither identifies the speaker nor proves who was mentioned.
 The focus covers the words between the common prefix and suffix of the
 active text and the first differing version. Comparison ignores case,
 ordinary punctuation and cue boundaries. Missing words use adjacent active
-words. Without a disagreement, the focus uses a risk phrase or the first
-cue. For silence, listen to the whole interval. Times are relative to the
+words. With no disagreement, the focus uses the first low-confidence
+word in an unreviewed draft, then a risk phrase or the first cue. For silence, listen to the whole interval. Times are relative to the
 transcript start. Playback uses word timings when available, otherwise
 cue bounds, with up to 0.75 seconds of surrounding audio on each side.
 Playback requires ffplay and matching local media. Omit `--timeline` to

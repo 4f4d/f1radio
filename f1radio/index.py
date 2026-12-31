@@ -209,13 +209,17 @@ def _sync(store, records, embedder, aliases, action):
     return report, [window for key in active for window in cached.get(key, ())]
 
 
-def sync_index(store: Optional[TranscriptStore] = None, *, embedder=None, rebuild=False) -> dict:
+def sync_index(store: Optional[TranscriptStore] = None, *, embedder=None, rebuild=False,
+               vocab_language=None, dictionary=None) -> dict:
     """Refresh the selected local index from the active transcript library."""
     if type(rebuild) is not bool:
         raise ValueError("Expected a boolean rebuild option")
     library = store if store is not None else TranscriptStore()
     action = "rebuild" if rebuild else "update"
-    return _sync(library, library.all(), embedder, None, action)[0]
+    from f1radio.search import _replacements
+
+    replacements = _replacements(library, vocab_language, dictionary)
+    return _sync(library, library.all(), embedder, replacements, action)[0]
 
 
 def indexed_windows(store, records, *, embedder=None, aliases=None) -> list[Window]:
@@ -233,7 +237,10 @@ def _run(args):
         from f1radio.embeddings import MiniLM
 
         embedder = MiniLM(args.model_dir)
-    report, _ = _sync(store, store.all(), embedder, None, args.action)
+    from f1radio.search import _replacements, _vocabulary_args
+
+    replacements = _replacements(store, **_vocabulary_args(args))
+    report, _ = _sync(store, store.all(), embedder, replacements, args.action)
     if args.json:
         print(json.dumps(report, allow_nan=False))
     else:
@@ -243,7 +250,10 @@ def _run(args):
 
 
 def register_commands(subparsers):
+    from f1radio.search import _vocabulary_options
+
     parser = subparsers.add_parser("index", help="Maintain the local ranked search index")
+    _vocabulary_options(parser)
     parser.add_argument("action", choices=("status", "update", "rebuild"))
     parser.add_argument("--library", metavar="DIR", help="Local transcript directory")
     parser.add_argument("--model-dir", metavar="DIR", help="Use a prepared local MiniLM model")

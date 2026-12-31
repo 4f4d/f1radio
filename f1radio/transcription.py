@@ -15,6 +15,7 @@ from typing import Iterable, Iterator, Optional, Union
 
 from f1radio.models import PlaybackSource
 from f1radio.projects import Project, Resolution
+from f1radio.quality import _LOW_INDEX, _confidence_flags, uncertain_words
 from f1radio.replay import RadioTimeline
 from f1radio.speech import WhisperEngine
 from f1radio.transcripts import Transcript, TranscriptStore, entries, read_input
@@ -85,13 +86,13 @@ def _one(row: int, match: Resolution, engine, store, versions, drafts, context, 
         status = "reused"
     else:
         cues, flags = engine.recognize(PlaybackSource(source.path, source.start, end))
+        cues, flags = tuple(cues), tuple(flags)
         if names:
-            cues, flags = tuple(cues), tuple(flags)
             text = " ".join(c.text for c in cues).casefold()
             if any(re.search(r"(?<!\w)" + re.escape(n.casefold()) + r"(?!\w)", text) for n in names):
                 flags += ("name",)
-            if any(score < 0.5 for _, score in getattr(engine, "word_confidence", ())):
-                flags += ("low_word_confidence",)
+        flags += _confidence_flags(cues, getattr(engine, "word_confidence", ()))
+        flags = tuple(dict.fromkeys(flags))
         status = "created"
     if not media.path:
         return TranscriptionResult(row, entry.clip_id, "mismatched")
@@ -209,7 +210,7 @@ def _cmd_transcribe(args):
         context=args.context, roster=args.roster, second_pass=args.second_pass,
         timelines=[RadioTimeline.from_file(path) for path in args.timeline],
     )
-    failed = count = 0
+    failed = count = recovered = unresolved = low_confidence = 0
     report = []
     for result in rows:
         count += 1
@@ -223,14 +224,26 @@ def _cmd_transcribe(args):
         elif args.jsonl:
             print(json.dumps(record.to_dict(), allow_nan=False), flush=True)
         elif not args.json:
-            flags = "  " + ", ".join(record.flags) if record.flags else ""
+            visible = [flag for flag in record.flags if not flag.startswith(_LOW_INDEX)]
+            flags = "  " + ", ".join(visible) if visible else ""
+            recovered += "word_timing_recovered" in record.flags
+            unresolved += "invalid_word_timing" in record.flags
+            low_confidence += "low_word_confidence" in record.flags
             state = "reviewed" if record.reviewed else "draft"
             print(_text(f"{result.row:>4}  {record.entry.driver}  {result.status}  "
                         f"{len(record.cues)} cues  {state}{flags}  {record.transcript_id}"), flush=True)
+            words = uncertain_words(record)
+            if words:
+                examples = ", ".join(f"{w.text.strip()} ({w.start:g}s)" for w in words[:5])
+                more = f" and {len(words) - 5} more" if len(words) > 5 else ""
+                print(_text(f"      Check draft words  {examples}{more}"), flush=True)
     if args.json:
         print(json.dumps(dict(kind="transcription", schema_version=1, results=report), allow_nan=False))
     if not count:
         raise ValueError("No timed clips or project picks to transcribe")
+    if not args.json and not args.jsonl:
+        print(f"Drafts {count - failed}/{count}  ·  timing recovered {recovered}  ·  "
+              f"timing unresolved {unresolved}  ·  low confidence {low_confidence}")
     if failed:
         raise ValueError(f"{failed} of {count} unavailable or failed. Completed transcripts are saved")
 

@@ -27,7 +27,8 @@ from f1radio.transcripts import Caption, Transcript, TranscriptStore, read_json,
 _TOPICS = {
     "pit": {"pit_in", "stay_out", "cancel_stop", "conditional_pit", "conditional_stay_out",
             "undercut", "overcut", "double_stack"},
-    "weather": {"rain", "no_rain", "rain_forecast", "rain_now", "rain_ended"},
+    "weather": {"rain", "no_rain", "rain_forecast", "rain_forecast_qualified", "rain_now", "rain_ended",
+                "standing_water", "wet_surface", "spray"},
     "flags": {"safety_car", "virtual_safety_car", "red_flag", "yellow_flag", "blue_flag"},
     "fuel": {"fuel_saving"},
 }

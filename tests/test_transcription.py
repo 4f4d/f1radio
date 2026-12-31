@@ -187,3 +187,37 @@ def test_plain_cached_rerun_updates_reviewed_second_pass_lap():
     assert repeated.status == "cached" and len(engine.calls) == 2
     assert store.all() == [replace(review, lap=17)]
     assert f.search_transcripts("Stay out", lap=17, store=store)
+
+
+def test_draft_quality_focus_cache_and_revision(capsys, monkeypatch):
+    class Scored(Engine):
+        def recognize(self, source):
+            self.calls.append(source)
+            words = (f.Word(0, 0.4, "Copy"), f.Word(0.5, 1, " now"))
+            self.word_confidence = ((words[0], 0.5), (words[1], 0.35))
+            return (f.Caption(0, 1, "Copy now", words),), ("word_timing_recovered",)
+
+    write("private.mp3")
+    engine = Scored()
+    monkeypatch.setattr("f1radio.transcription.WhisperEngine", lambda *a, **kw: engine)
+    main(["transcribe", "race.json"])
+    output = capsys.readouterr().out
+    assert "timing recovered 1" in output and "low confidence 1" in output
+    assert "now (0.5s)" in output and "low_word_indices" not in output
+    main(["transcribe", "race.json", "--json"])
+    data = json.loads(capsys.readouterr().out)
+    jsonschema.validate(data, f.json_schema("transcription"))
+    assert data["results"][0]["status"] == "cached" and len(engine.calls) == 1
+    store = f.TranscriptStore()
+    record, = store.all()
+    assert f.uncertain_words(record) == (record.draft[0].words[1],)
+    item, = f.review_queue(store)
+    assert item.reasons == ("low_word_confidence",)
+    assert (item.start, item.end, item.focus) == (0.5, 1, "now")
+    revised = store.review(record.transcript_id, [f.Caption(0, 1, "Copy that")])
+    assert not f.review_queue(store)
+    assert f.uncertain_words(revised) == f.uncertain_words(record)
+    assert f.review_queue(store, uncertain=False)[0].focus == "Copy that"
+    recovered = replace(record, flags=("word_timing_recovered",))
+    assert not f.risks(recovered)
+    assert not f.uncertain_words(replace(record, flags=("low_word_indices=-1,invalid,999",)))
