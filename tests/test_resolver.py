@@ -203,6 +203,30 @@ def test_client_fetches_unfiltered_session_rows_once():
     client.get_sessions.assert_called_once_with(year=2026)
 
 
+@pytest.mark.parametrize("circuit", ["---", "   "])
+def test_empty_normalized_circuit_alias_does_not_match_unrelated_query(circuit):
+    meetings = [meeting(10, "River Grand Prix", "North", circuit)]
+    rows = [session(100)]
+    with pytest.raises(SessionNotFoundError):
+        resolve_from_rows(meetings, rows, 2026, "Zzzzz", "R")
+    for query in ("River", "North"):
+        assert resolve_from_rows(meetings, rows, 2026, query, "R")[
+            "session_key"
+        ] == 100
+
+
+@pytest.mark.parametrize("circuit", ["---", "   "])
+def test_empty_normalized_alias_does_not_make_valid_partial_match_ambiguous(circuit):
+    meetings = [
+        meeting(10, "River Grand Prix", "North", circuit),
+        meeting(11, "Harbor Grand Prix", "South", "Docks"),
+    ]
+    rows = [session(100), session(101, meeting_key=11)]
+    assert resolve_from_rows(meetings, rows, 2026, "Harbor", "R")[
+        "session_key"
+    ] == 101
+
+
 def test_short_circuit_token_cannot_resolve_to_unrelated_gp():
     meetings = [meeting(2, "Spanish Grand Prix", "Spain", "Catalunya"),
                 meeting(3, "Belgian Grand Prix", "Belgium", "Spa-Francorchamps"),
