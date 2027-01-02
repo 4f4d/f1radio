@@ -96,6 +96,8 @@ A new per-user cache keeps each OpenF1 session key separate. Legacy caches insid
 
 OpenF1 publishes a selection of recordings and some sessions have no radio. The free historical window begins 30 minutes after a session ends. This client does not access sponsor feeds or sign into protected timing archives. The in-process limit is 2.5 requests per second and 28 per minute. Independent processes share the provider's quota. Use `f1radio.stats.summary()` to inspect request counts.
 
+For empty results, missing cached datasets and silent markers, see [Troubleshooting historical radio](https://github.com/4f4d/f1radio/blob/main/docs/troubleshooting.md).
+
 ## Rights and contributions
 
 This is an unofficial fan project, unaffiliated with Formula 1. The [Apache 2.0 license](https://github.com/4f4d/f1radio/blob/main/LICENSE) covers this code. [OpenF1](https://openf1.org/) describes personal, educational and non-commercial access. Audio remains on the provider's servers and is subject to separate rights. No recordings are included. Review the [NOTICE](https://github.com/4f4d/f1radio/blob/main/NOTICE) and [Formula 1 guidelines](https://www.formula1.com/en/toolbar/guidelines.html) before using or sharing data.
